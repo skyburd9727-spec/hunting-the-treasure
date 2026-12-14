@@ -10,7 +10,7 @@ window.TREASURE_CONFIG = {
   "goal": 0,
   "theme": "day",
   "server": {
-    "url": ""
+    "url": "https://script.google.com/macros/s/AKfycbwrOWm9PXZ_855KNPfckSttgupBGi088lIx_d-DyFwqihvWCYc0S_J73Wtci-xSgzxk/exec"
   },
   "booth": {
     "name": "운영부스",
@@ -25,13 +25,7 @@ window.TREASURE_CONFIG = {
   "hours": null,
   "dates": [],
   "testerName": "hsk9797",
-  "staffPin": "1234",
-  "adminPin": "1234",
+  "staffPin": "",
+  "adminPin": "",
   "treasures": []
 };
-// 코스가 아직 없는 휴대폰은 위치 등록(관리자) 화면부터 열기
-(function () {
-  var has = false;
-  try { has = (JSON.parse(localStorage.getItem("th_horseshoe-test_override")) || []).length > 0; } catch (e) {}
-  if (!window.TREASURE_CONFIG.treasures.length && !has && !/[?&](admin|staff)/.test(location.search)) location.replace(location.pathname + "?admin");
-})();

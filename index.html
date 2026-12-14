@@ -325,7 +325,7 @@
     <input type="text" id="in-name" maxlength="10" autocomplete="off" placeholder="예: 홍길동">
     <label for="in-phone">휴대폰 번호 뒤 4자리</label>
     <input type="text" id="in-phone" class="num" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="0000">
-    <p class="sub" style="font-size:12px">완주 확인용이에요. 테스트판이라 이 휴대폰에만 저장돼요. 한 번 정하면 바꿀 수 없어요.</p>
+    <p class="sub" style="font-size:12px">완주 확인용이에요. 테스트 서버에 저장되고 시험이 끝나면 지워요. 한 번 정하면 바꿀 수 없어요.</p>
     <p class="err" id="name-err"></p>
   </div>
   <div class="card namebox" id="namelocked" hidden>
@@ -449,6 +449,8 @@
   <h2>등록된 보물</h2>
   <div class="list" id="a-list"></div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px">
+    <button class="btn yellow" id="a-save" hidden>서버에 저장 (모든 휴대폰에 적용)</button>
+    <p class="sub" id="a-save-msg"></p>
     <button class="btn yellow" id="a-use">이 목록으로 이 휴대폰에서 시험해 보기</button>
     <button class="btn ghost" id="a-export">config.js 내보내기 (실제 배포용)</button>
     <textarea id="a-out" readonly placeholder="내보내기를 누르면 여기에 config.js 내용이 나옵니다"></textarea>
@@ -574,8 +576,11 @@
   var usingOverride = false;
   try {
     var ov = localStorage.getItem(OVERRIDE_KEY);
-    if (ov && !ADMIN) { cfg.treasures = JSON.parse(ov); usingOverride = true; }
+    if (ov && !ADMIN && !(cfg.server && cfg.server.url)) { cfg.treasures = JSON.parse(ov); usingOverride = true; }
   } catch (e) {}
+  // 서버를 쓰면 보물 위치도 서버가 원본. 받은 코스는 휴대폰에 임시로 두어 전파가 약해도 이어서 찾음
+  var COURSE_KEY = KEY + "_course";
+  try { var cc = cfg.server && cfg.server.url && JSON.parse(localStorage.getItem(COURSE_KEY)); if (cc && cc.length) cfg.treasures = cc; } catch (e) {}
 
   // ---------- 도구 ----------
   function $(id) { return document.getElementById(id); }
@@ -717,7 +722,7 @@
     }
     function call(req) {
       var p;
-      if (TESTER && req.action !== "list") {
+      if (TESTER && !/^(list|auth|course|setCourse)$/.test(req.action)) {
         // 테스트 계정: 서버로 보내지 않고 이 창 안에서만 처리
         p = serverLogic(localTable(sessionStorage), req);
       } else if (mode === "gas") {
@@ -734,6 +739,20 @@
     }
     return { call: call, mode: function () { return mode; } };
   })();
+
+  // 서버에 저장된 코스를 받아 모두 같은 보물을 봄
+  function setCourse(list) {
+    cfg.treasures = list || [];
+    try { localStorage.setItem(COURSE_KEY, JSON.stringify(cfg.treasures)); } catch (e) {}
+  }
+  function loadCourse() {
+    if (Server.mode() !== "gas") return Promise.resolve();
+    return Server.call({ action: "course" }).then(function (res) {
+      setCourse(res.treasures);
+      if ($("s-intro").classList.contains("on")) initIntro();
+      if ($("s-hunt").classList.contains("on")) render();
+    });
+  }
 
   function applyRec(rec) {
     if (!rec) return;
@@ -1155,6 +1174,12 @@
       });
       return;
     }
+    if (!cfg.treasures.length) {
+      $("lock-note").textContent = "보물 위치를 불러오는 중이에요…";
+      loadCourse().then(function () { $("lock-note").textContent = cfg.treasures.length ? "준비됐어요! 버튼을 한 번 더 눌러 주세요." : "아직 보물이 숨겨지지 않았어요. 운영진이 준비하면 다시 눌러 주세요."; },
+        function (e) { $("lock-note").textContent = "보물 위치를 불러오지 못했어요: " + e.message; });
+      return;
+    }
     if (foundCount() >= goal()) { openPrize(); return; }
     // 아이폰 사파리: 소리·나침반·위치 허락은 반드시 버튼을 누른 순간에 요청해야 함
     unlockAudio();
@@ -1196,10 +1221,23 @@
 
   // ---------- 관리자 모드 (?admin) ----------
   $("a-exit").onclick = function () { location.href = location.pathname + location.hash; };
-  function initAdmin() {
+  function initAdmin(adminPin) {
+    var onServer = Server.mode() === "gas";
     var ADMIN_KEY = KEY + "_admin";
-    var list;
-    try { list = JSON.parse(localStorage.getItem(ADMIN_KEY)) || JSON.parse(JSON.stringify(BASE.treasures)); } catch (e) { list = JSON.parse(JSON.stringify(BASE.treasures)); }
+    var list, first = onServer ? cfg.treasures : BASE.treasures;
+    try { list = JSON.parse(localStorage.getItem(ADMIN_KEY)) || JSON.parse(JSON.stringify(first)); } catch (e) { list = JSON.parse(JSON.stringify(first)); }
+    $("a-save").hidden = !onServer; $("a-use").hidden = onServer;
+    $("a-reset").textContent = onServer ? "서버에 저장된 목록으로 되돌리기" : "처음 설정으로 되돌리기";
+    $("a-save").onclick = function () {
+      if (!list.length) { alert("보물을 먼저 등록해 주세요."); return; }
+      if (!confirm("서버의 보물 " + cfg.treasures.length + "곳을 이 목록 " + list.length + "곳으로 바꿀까요? 모든 휴대폰에 적용돼요.")) return;
+      var b = $("a-save"); b.disabled = true; $("a-save-msg").textContent = "서버에 저장하는 중이에요…";
+      Server.call({ action: "setCourse", pin: adminPin, treasures: list }).then(function (res) {
+        setCourse(res.treasures); list = JSON.parse(JSON.stringify(res.treasures));
+        localStorage.removeItem(ADMIN_KEY); drawList(); b.disabled = false;
+        $("a-save-msg").textContent = "✔ 서버에 저장했어요. 보물 " + list.length + "곳 · 다른 휴대폰은 새로고침하면 보여요.";
+      }, function (e) { b.disabled = false; $("a-save-msg").textContent = "저장하지 못했어요: " + e.message; });
+    };
     var here = null, sampling = null;
     function saveList() { localStorage.setItem(ADMIN_KEY, JSON.stringify(list)); }
 
@@ -1279,7 +1317,7 @@
       localStorage.removeItem(KEY);
       location.href = location.pathname;
     };
-    $("a-reset").onclick = function () { if (confirm("측정한 목록을 지우고 config.js 원래 목록으로 되돌릴까요?")) { localStorage.removeItem(ADMIN_KEY); location.reload(); } };
+    $("a-reset").onclick = function () { if (confirm(onServer ? "저장하지 않은 목록을 지우고 서버에 저장된 목록으로 되돌릴까요?" : "측정한 목록을 지우고 config.js 원래 목록으로 되돌릴까요?")) { localStorage.removeItem(ADMIN_KEY); location.reload(); } };
     drawList();
 
     // ----- 홍보용 QR코드 -----
@@ -1378,6 +1416,11 @@
   // ---------- 하단 「운영진 접속」: 크루(직원 비밀번호) / 관리자(관리자 비밀번호) ----------
   $("crew-open").onclick = function () {
     askPin("운영진 접속", "크루는 직원 비밀번호, 보물 위치·QR 관리자는 관리자 비밀번호를 입력하세요", function (pin) {
+      // 서버가 있으면 비밀번호는 서버가 확인 (공개 파일 config.js 에 적지 않아도 됨)
+      if (Server.mode() === "gas") return Server.call({ action: "auth", pin: pin }).then(function (res) {
+        if (res.role !== "admin") { pinDone(); initStaff(pin); return true; }
+        return loadCourse().then(function () { pinDone(); initAdmin(pin); return true; });
+      }).catch(function (e) { if (/비밀번호/.test(e.message)) return false; throw e; });
       if (String(pin) === String(BASE.adminPin)) { pinDone(); initAdmin(); return true; }
       // 직원 비밀번호는 서버가 확인 (실제 사이트에서는 비밀번호가 공개 파일에 없음)
       return Server.call({ action: "list", pin: pin }).then(function () { pinDone(); initStaff(pin); return true; }, function (e) {
@@ -1595,6 +1638,7 @@
     setTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
   };
 
+  loadCourse().catch(function () {});
   // 기기에 남은 기록이 있으면 서버 최신 상태로 맞춤
   if (st.id) Server.call({ action: "get", id: st.id, code: st.code }).then(function (res) { applyRec(res.rec); syncFound(); if ($("s-intro").classList.contains("on")) initIntro(); updateSyncUI(); }, function (e) { resetIfGone(e); });
   updateSyncUI();
