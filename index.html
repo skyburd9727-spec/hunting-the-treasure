@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#FFD31A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>말편자를 찾아라 (테스트)</title>
+<meta name="robots" content="noindex,nofollow">
+<script>
+/* ===== 인앱 브라우저(카카오톡 등) → 외부 브라우저로 자동 이동 =====
+   페이지의 다른 무엇보다 먼저 실행됩니다. */
+(function () {
+  if (window.TH_DEMO) return; // 미리보기(아티팩트)에서는 이동하지 않음
+  var ua = navigator.userAgent || "";
+  var isAndroid = /Android/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var kind = /KAKAOTALK/i.test(ua) ? "kakao"
+    : /\bLine\//i.test(ua) ? "line"
+    : /NAVER\(inapp|NAVER\/|whale.*inapp/i.test(ua) ? "naver"
+    : /Instagram|FBAN|FBAV|FB_IAB|; wv\)|everytimeApp|BAND\/|DaumApps|SamsungBrowser\/.*CrossApp/i.test(ua) ? "other"
+    : "";
+  window.__INAPP__ = { kind: kind, isAndroid: isAndroid, isIOS: isIOS };
+  if (!kind) return;
+
+  var url = location.href;
+  var noScheme = url.replace(/^https?:\/\//i, "");
+  var scheme = location.protocol.replace(":", "");
+  window.__INAPP__.chromeIntent = "intent://" + noScheme + "#Intent;scheme=" + scheme + ";package=com.android.chrome;end";
+  window.__INAPP__.kakaoExternal = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url);
+
+  // 한 번만 자동 이동 (실패해서 돌아왔을 때 무한 반복 방지)
+  try { if (sessionStorage.getItem("th_redirected")) return; sessionStorage.setItem("th_redirected", "1"); } catch (e) {}
+
+  if (kind === "kakao") {
+    // 안드로이드: 크롬(구글)으로 / 아이폰: 사파리(기본 브라우저)로
+    location.href = isAndroid ? window.__INAPP__.chromeIntent : window.__INAPP__.kakaoExternal;
+  } else if (kind === "line") {
+    location.href = url + (url.indexOf("?") > -1 ? "&" : "?") + "openExternalBrowser=1";
+  } else if (isAndroid) {
+    location.href = window.__INAPP__.chromeIntent;
+  }
+})();
+</script>
+<style>
+  :root {
+    --yellow: #FFD31A; --yellow-soft: #FFF4C2; --cream: #FFFBEA; --green: #2F6B3A; --green-soft: #E3F0E1;
+    --ink: #2B2A26; --muted: #6E6A5E; --line: #E8E1C8; --gold: #C9971C; --red: #C2452D;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background: var(--cream); color: var(--ink); line-height: 1.5;
+    min-height: 100dvh; overscroll-behavior: none; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  .screen { display: none; min-height: 100dvh; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 24px); flex-direction: column; gap: 16px; max-width: 520px; margin: 0 auto; }
+  .screen.on { display: flex; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0; letter-spacing: -0.5px; }
+  h2 { font-size: 20px; margin: 0; }
+  p { margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .btn { appearance: none; border: 0; border-radius: 14px; padding: 16px 18px; font-size: 17px; font-weight: 700; width: 100%; cursor: pointer; font-family: inherit; }
+  .btn.main { background: var(--green); color: #fff; }
+  .btn.yellow { background: var(--yellow); color: var(--ink); }
+  .btn.ghost { background: transparent; color: var(--green); border: 1.5px solid var(--green); }
+  .btn.small { padding: 10px 12px; font-size: 14px; width: auto; }
+  .btn:disabled { opacity: .4; }
+  .rules { padding-left: 20px; margin: 8px 0 0; font-size: 15px; }
+  .rules li { margin: 4px 0; }
+  .warn { background: #FFF1EC; border: 1px solid #F3C9BC; color: #7A2E1D; border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+  .hero { text-align: center; padding-top: 8px; }
+  .hero svg { width: 120px; height: 120px; }
+
+  /* 메인 */
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .count { background: var(--yellow); border-radius: 999px; padding: 6px 14px; font-weight: 800; }
+  .radar { position: relative; aspect-ratio: 1; width: 100%; max-width: 340px; margin: 4px auto 0; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 32%, var(--yellow-soft) 33% 55%, #FFE98A 56% 78%, var(--yellow) 79% 100%);
+    display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 2px #fff; overflow: hidden; }
+  .radar::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--green); opacity: 0; }
+  .radar.hot::after { animation: ping 1.2s infinite; }
+  @keyframes ping { 0% { transform: scale(.4); opacity: .8; } 100% { transform: scale(1); opacity: 0; } }
+  .arrow { position: absolute; width: 64%; height: 64%; transition: transform .25s linear; display: none; }
+  .arrow.on { display: block; }
+  .center { position: relative; text-align: center; z-index: 1; }
+  .dist { font-size: 44px; font-weight: 900; letter-spacing: -1px; }
+  .temp { font-size: 18px; font-weight: 800; color: var(--green); }
+  .gps { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; }
+  .dot.good { background: #3AA655; } .dot.mid { background: #E8B21C; } .dot.bad { background: var(--red); }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .slot { background: #fff; border: 1.5px dashed var(--line); border-radius: 14px; padding: 10px 6px; text-align: center; font-size: 12px; color: var(--muted); }
+  .slot svg { width: 40px; height: 40px; opacity: .25; display: block; margin: 0 auto 4px; }
+  .slot.got { border-style: solid; border-color: var(--yellow); background: var(--yellow-soft); color: var(--ink); font-weight: 700; }
+  .slot.got svg { opacity: 1; }
+  .slot.gold.got { border-color: var(--gold); background: #FFF0C4; }
+  .banner { border-radius: 12px; padding: 10px 14px; font-size: 14px; text-align: center; }
+  .banner.closed { background: #EEE; color: #555; }
+  .banner.admin { background: #E6EEFF; color: #233A7A; }
+  .banner.test { background: #F1E6FF; color: #4B237A; }
+
+  /* 모달 */
+  .modal { position: fixed; inset: 0; background: rgba(30, 28, 20, .55); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal.on { display: flex; }
+  .modal .card { width: 100%; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 12px; animation: pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .found-art svg { width: 150px; height: 150px; animation: spin 1.2s ease-out; }
+  @keyframes spin { from { transform: rotate(-200deg) scale(.3); } to { transform: rotate(0) scale(1); } }
+  .gold-label { color: var(--gold); font-weight: 900; }
+
+  /* 선물 */
+  .code { font-size: 44px; font-weight: 900; letter-spacing: 6px; background: var(--yellow); border-radius: 16px; padding: 14px; text-align: center; color: #2B2A26; }
+  .stamp { color: var(--red); border: 3px solid var(--red); border-radius: 12px; padding: 8px 14px; font-weight: 900; font-size: 22px; transform: rotate(-8deg); display: inline-block; }
+
+  /* 관리자·테스트 */
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=text], textarea { width: 100%; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); font-family: inherit; background: #fff; }
+  /* 입력칸은 글자 선택·입력 허용 (아이폰 사파리는 user-select:none 이면 입력이 안 됨) */
+  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: auto; }
+  [hidden] { display: none !important; }
+  /* 다크 모드 휴대폰에서도 입력 글자가 보이도록 (흰 바탕에 흰 글씨 방지) */
+  :root, :root[data-theme=dark] { color-scheme: light; }
+  input, textarea, select { color: #2B2A26; -webkit-text-fill-color: #2B2A26; caret-color: var(--green); opacity: 1; }
+  input::placeholder, textarea::placeholder { color: #A39E8C; -webkit-text-fill-color: #A39E8C; }
+  input:focus, textarea:focus { outline: 3px solid var(--yellow); outline-offset: 1px; }
+  textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; height: 180px; -webkit-user-select: text; user-select: text; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 14px; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); }
+  .testpad { position: fixed; left: 0; right: 0; bottom: 0; background: #2B2240; color: #fff; padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px); z-index: 40; font-size: 13px; }
+  .testpad .btn { background: #fff; color: #2B2240; }
+  .testpad select { font-size: 14px; padding: 6px; border-radius: 8px; }
+  body.testing .screen { padding-bottom: 170px; }
+  .help-steps { padding-left: 20px; margin: 6px 0 0; }
+  .help-steps li { margin: 6px 0; }
+
+  /* 디자인 그림 (art/세트/…) — 그림이 없으면 기존 SVG 그대로 */
+  img[data-art] { display: none; }
+  body.has-art img[data-art] { display: block; margin: 0 auto; }
+  body.has-art .hero svg { display: none; }
+  body.has-art::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--art-bg) center bottom / cover no-repeat, var(--cream); }
+  body.has-art { background: transparent; }
+  body.has-art .card, body.has-art .slot { background: rgba(255,255,255,.92); }
+  body.has-art .modal .card { background: #fff; }
+  body.has-art .screen > p.sub,body.has-art .gps { background: rgba(255,251,234,.9); border-radius: 10px; padding: 4px 10px; color: var(--ink); }
+  body.has-art .gps { align-self: center; }
+  .hero img { width: 150px; height: 150px; object-fit: contain; }
+  .shoe-img { object-fit: contain; display: block; margin: 0 auto 4px; }
+  .slot .shoe-img { filter: grayscale(1); opacity: .3; }
+  .slot.got .shoe-img { filter: none; opacity: 1; }
+  .found-art .shoe-img { animation: spin 1.2s ease-out; }
+  .joy { width: 110px; height: 110px; object-fit: contain; animation: hop .6s ease-in-out infinite alternate; }
+  @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+  .gift-art { width: 140px; height: 140px; object-fit: contain; }
+  body.has-art img.h-icon[data-art] { width: 30px; height: 30px; object-fit: contain; display: inline-block; vertical-align: -7px; margin: 0 4px 0 0; }
+
+  /* ===== 유채꽃밭 컨셉 ===== */
+  .field-strip { position: fixed; left: 0; right: 0; bottom: 0; height: 90px; pointer-events: none; z-index: 0; opacity: .95;
+    background:
+      radial-gradient(circle at 10px 14px, #FFD31A 0 5px, transparent 6px) 0 0 / 22px 20px,
+      radial-gradient(circle at 4px 6px, #FFE45C 0 4px, transparent 5px) 7px 9px / 18px 17px,
+      linear-gradient(to top, #2F6B3A 0 35%, #4E8F45 60%, transparent 100%); }
+  body.testing .field-strip, body.has-art .field-strip { display: none; }
+  .screen { position: relative; z-index: 1; }
+  .story { background: linear-gradient(160deg, #FFFDF2, #FFF4C2); border: 1px solid #F1DC86; }
+  .story .lead { font-size: 16px; }
+  .petal-burst { position: absolute; left: 50%; top: 40%; width: 0; height: 0; pointer-events: none; }
+  .petal-burst i { position: absolute; width: 12px; height: 12px; border-radius: 50% 0 50% 0; background: #FFD31A; box-shadow: 0 0 0 1px #E8B21C inset; animation: petal 1.1s ease-out forwards; }
+  @keyframes petal { from { transform: translate(0,0) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(260deg); opacity: 0; } }
+  /* 슬롯: 꽃 덤불 속에 숨은 편자 → 찾으면 덤불이 갈라짐 */
+  .slot { position: relative; overflow: hidden; min-height: 86px; }
+  .bush { position: absolute; left: -6px; right: -6px; bottom: -8px; height: 58%; border-radius: 40% 40% 0 0;
+    background:
+      radial-gradient(circle at 8px 8px, #FFD31A 0 4.5px, transparent 5.5px) 0 0 / 16px 14px,
+      radial-gradient(circle at 4px 4px, #FFE871 0 3px, transparent 4px) 6px 7px / 14px 13px,
+      linear-gradient(#5D9A4E, #2F6B3A);
+    transition: transform .7s cubic-bezier(.3,1.4,.5,1), opacity .7s; }
+  .slot.got .bush { transform: translateY(85%) scaleX(1.3); opacity: 0; }
+  .slot .q { position: absolute; top: 6px; right: 8px; font-weight: 900; color: #B89A2A; font-size: 13px; }
+  .slot.got .q { display: none; }
+  .slot > div:not(.bush) { position: relative; }
+  .slot .lb { position: relative; z-index: 2; background: rgba(255,255,255,.88); border-radius: 8px; padding: 1px 4px; margin-top: 2px; }
+  .slot.got .lb { background: transparent; }
+
+  /* 응모권 */
+  .ticket { position: relative; background: #fff; border: 2px solid var(--green); border-radius: 18px; padding: 18px 18px 14px; text-align: center;
+    background-image: radial-gradient(circle at 0 62%, var(--cream) 0 12px, transparent 13px), radial-gradient(circle at 100% 62%, var(--cream) 0 12px, transparent 13px); }
+  .ticket .t-head { font-size: 13px; color: var(--green); font-weight: 800; letter-spacing: 2px; }
+  .ticket .t-name { font-size: 26px; font-weight: 900; margin: 4px 0 0; }
+  .ticket .t-line { border-top: 2px dashed var(--line); margin: 14px 0 10px; }
+  .ticket .code { font-size: 34px; letter-spacing: 4px; }
+  .ticket .t-meta { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .namebox { display: flex; flex-direction: column; gap: 8px; }
+  .namebox label { font-size: 14px; font-weight: 700; }
+  .namebox .locked { font-size: 17px; }
+  input.num { letter-spacing: 6px; text-align: center; }
+  .err { color: var(--red); font-size: 14px; min-height: 1em; }
+
+  /* 운영부스 지도 */
+  .mapcard { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+  .mapcard .mi { width: 54px; height: 54px; flex: none; border-radius: 12px; background: var(--green-soft); display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .mapview { width: 100%; border-radius: 14px; border: 1px solid var(--line); background: #FFFBEA; }
+  #m-map .card { max-height: 90dvh; overflow: auto; }
+
+  /* QR */
+  #a-qr canvas { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .stafflog .item.dup { border-color: var(--red); background: #FFF1EC; }
+  .sync { font-size: 13px; text-align: center; margin: 0; color: var(--muted); min-height: 1em; }
+  .sync.ok { color: var(--green); } .sync.wait { color: #9A6B00; }
+  .demo-ribbon { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: #4B237A; color: #fff; font-size: 13px; font-weight: 700; text-align: center; padding: calc(env(safe-area-inset-top) + 6px) 10px 6px; }
+  body.demo .screen { padding-top: calc(env(safe-area-inset-top) + 50px); }
+  .crew-foot { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); text-align: center; }
+  .linkbtn { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; padding: 8px; cursor: pointer; }
+  body.has-art .crew-foot .linkbtn { background: rgba(255,251,234,.9); border-radius: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 26px; } .stat span { font-size: 12px; color: var(--muted); }
+  .tag { font-size: 12px; padding: 4px 8px; border-radius: 999px; background: #EEE; color: #555; white-space: nowrap; }
+  .tag.done { background: var(--green-soft); color: var(--green); font-weight: 700; }
+
+  /* ===== 🌙 밤 테마 (선택): 달빛 아래 유채꽃밭, 반짝이는 별 ===== */
+  .theme-btn { position: fixed; right: 12px; top: calc(env(safe-area-inset-top) + 10px); z-index: 45; width: 44px; height: 44px; border-radius: 50%;
+    border: 1px solid rgba(0,0,0,.08); background: rgba(255,255,255,.9); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  body.demo .theme-btn { top: calc(env(safe-area-inset-top) + 42px); }
+  #banners, #s-hunt .top, #s-staff > .row:first-child, #s-admin > .row:first-child { padding-right: 52px; }
+  .sky { display: none; }
+  body.night .sky { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    background: linear-gradient(#070B22 0%, #141B45 55%, #24306A 85%, #2B3A6E 100%); }
+  .sky .stars { position: absolute; inset: 0; background-repeat: repeat; }
+  .sky .s1 { background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 80px, #fff, transparent), radial-gradient(1.5px 1.5px at 150px 20px, #FFF6C8, transparent), radial-gradient(1px 1px at 60px 140px, #fff, transparent), radial-gradient(1px 1px at 170px 120px, #fff, transparent);
+    background-size: 200px 170px; animation: twinkle 3.2s ease-in-out infinite alternate; }
+  .sky .s2 { background-image: radial-gradient(2px 2px at 40px 60px, #FFE98A, transparent), radial-gradient(1px 1px at 120px 150px, #fff, transparent), radial-gradient(1.5px 1.5px at 210px 40px, #fff, transparent), radial-gradient(1px 1px at 260px 110px, #fff, transparent);
+    background-size: 290px 230px; animation: twinkle 4.6s ease-in-out infinite alternate-reverse; }
+  .sky .s3 { background-image: radial-gradient(2.5px 2.5px at 70px 50px, #fff, transparent), radial-gradient(2px 2px at 300px 190px, #FFF1B0, transparent);
+    background-size: 380px 330px; animation: twinkle 2.4s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+  .sky .moon { position: absolute; right: 9%; top: 9%; width: 86px; height: 86px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 36%, #FFFBE6 0 30%, #FFF0B3 55%, #F3D97A 100%);
+    box-shadow: 0 0 40px 12px rgba(255,240,180,.35), 0 0 120px 40px rgba(255,230,150,.15); }
+  .sky .moon::before, .sky .moon::after { content: ""; position: absolute; border-radius: 50%; background: rgba(214,186,96,.35); }
+  .sky .moon::before { width: 16px; height: 16px; left: 22px; top: 44px; } .sky .moon::after { width: 10px; height: 10px; left: 52px; top: 24px; }
+  .sky .shoot { position: absolute; top: 14%; left: -20%; width: 120px; height: 2px; background: linear-gradient(90deg, transparent, #fff); transform: rotate(-18deg); animation: shoot 9s linear infinite; opacity: 0; }
+  @keyframes shoot { 0%, 88% { left: -20%; opacity: 0; } 90% { opacity: 1; } 100% { left: 110%; top: 28%; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .sky .stars, .sky .shoot { animation: none; } }
+  body.night { --ink: #F4EFD9; --muted: #B8B6CF; --line: rgba(255,255,255,.16); --cream: #0B1030; --green: #7CC47F; --green-soft: rgba(124,196,127,.16); --yellow-soft: #3A3A2A; background: #0B1030; }
+  body.night.has-art::before { display: none; }
+  /* 밤 배경 그림(art/세트/bg_night.jpg)이 있으면: 그림 속 달·별 + 살짝 반짝임만 덧씌움 */
+  body.night.has-night-art::before { display: block; background: var(--art-bg-night) center bottom / cover no-repeat, #0B1030; }
+  body.night.has-night-art .sky { background: transparent; }
+  body.night.has-night-art .sky .moon { display: none; }
+  body.night.has-night-art .sky .stars { opacity: .5; }
+  body.night.has-night-art .field-strip { display: none; }
+  body.night .field-strip { display: block; opacity: .55; filter: brightness(.7) saturate(.8); }
+  body.night.testing .field-strip { display: none; }
+  body.night .card, body.night .slot, body.night .stat, body.night .item, body.night .ticket { background: rgba(20,27,66,.82); border-color: rgba(255,255,255,.14); color: var(--ink); }
+  body.night .story { background: linear-gradient(160deg, rgba(40,46,96,.9), rgba(58,52,40,.85)); border-color: rgba(255,233,138,.3); }
+  body.night .warn { background: rgba(120,50,40,.35); border-color: rgba(255,170,150,.35); color: #FFD9CF; }
+  body.night .btn.main { background: #3E8A4A; }
+  body.night .btn.ghost { color: #FFE98A; border-color: #FFE98A; }
+  body.night .count, body.night .btn.yellow { color: #2B2A26; }
+  body.night .radar { background: radial-gradient(circle, #1A2257 0 32%, #262F6E 33% 55%, #4A4A3A 56% 78%, #A88A1E 79% 100%); box-shadow: 0 0 40px rgba(255,233,138,.18), inset 0 0 0 2px rgba(255,255,255,.12); }
+  body.night .temp { color: #FFE98A; }
+  body.night.has-art .screen > p.sub, body.night.has-art .gps, body.night .crew-foot .linkbtn { background: rgba(14,20,48,.78); color: var(--ink); }
+  body.night .slot.got { background: rgba(255,211,26,.18); border-color: var(--yellow); color: var(--ink); }
+  body.night .slot .lb { background: rgba(14,20,48,.85); }
+  body.night .slot.got .lb { background: transparent; }
+  body.night .bush { filter: brightness(.75); }
+  body.night .modal .card { background: #171E4A; }
+  body.night .ticket { background-image: radial-gradient(circle at 0 62%, #0B1030 0 12px, transparent 13px), radial-gradient(circle at 100% 62%, #0B1030 0 12px, transparent 13px); }
+  body.night .mapcard .mi { background: rgba(255,255,255,.08); }
+  body.night .mapview { filter: brightness(.9); }
+  body.night .tag { background: rgba(255,255,255,.1); color: var(--muted); }
+  body.night .stafflog .item.dup { background: rgba(160,60,50,.3); }
+  body.night .theme-btn { background: rgba(20,27,66,.9); border-color: rgba(255,255,255,.2); }
+  body.night .banner.closed { background: rgba(255,255,255,.1); color: var(--ink); }
+  body.night .sync.wait { color: #FFD36B; }
+  body.has-art #sync-state:not(:empty) { background: rgba(255,251,234,.92); border-radius: 10px; padding: 3px 10px; align-self: center; }
+  body.night.has-art #sync-state:not(:empty) { background: rgba(14,20,48,.78); }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><div class="stars s1"></div><div class="stars s2"></div><div class="stars s3"></div><div class="moon"></div><div class="shoot"></div></div>
+<div class="field-strip" aria-hidden="true"></div>
+<button class="theme-btn" id="theme-btn" aria-label="밤 테마로 바꾸기" title="밤 테마">🌙</button>
+
+<!-- 인앱 브라우저 안내 (자동 이동이 실패했을 때만 보임) -->
+<section class="screen" id="s-inapp">
+  <div class="hero"><img data-art="pony" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#shoe"/></svg></div>
+  <h1>브라우저에서 열어 주세요</h1>
+  <p id="inapp-msg" class="sub">카카오톡 안에서는 위치(GPS)가 제대로 작동하지 않아요. 아래 버튼을 누르면 휴대폰 기본 브라우저로 열립니다.</p>
+  <button class="btn main" id="inapp-open">브라우저로 열기</button>
+  <button class="btn ghost" id="inapp-copy">링크 복사하기</button>
+  <div class="card sub" id="inapp-guide">
+    그래도 안 되면 오른쪽 아래(또는 위) <b>⋯ 메뉴 → 「다른 브라우저로 열기」</b>(아이폰은 「Safari로 열기」)를 눌러 주세요.
+  </div>
+</section>
+
+<!-- 시작 -->
+<section class="screen" id="s-intro">
+  <div class="hero"><img data-art="pony" alt=""><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#shoe"/></svg></div>
+  <div>
+    <p class="sub" id="t-sub"></p>
+    <h1 id="t-title"></h1>
+  </div>
+  <div class="card story">
+    <p class="lead">옛 목장의 테우리가 조랑말을 몰고 <b>유채꽃밭</b>을 지나다가 <b>말편자 <span id="t-total">6</span>개</b>를 잃어버렸어요! 🐴🌼</p>
+    <p style="margin-top:8px">노란 꽃물결 사이 꽃길을 걸으며 편자를 찾아 주세요. 편자가 떨어진 곳 <b id="t-radius">5</b>m 안으로 가면 화면에 나타나요.</p>
+    <ol class="rules">
+      <li>휴대폰 <b>위치(GPS)</b>를 켜 주세요.</li>
+      <li>말편자 <b id="t-goal">6</b>개를 <b>모두</b> 찾으면 <b>응모권 1장 + 엽서 1장</b>!</li>
+      <li>응모권·엽서는 <b>운영부스</b>에서 받고, 추첨도 운영부스에서 해요.</li>
+      <li id="t-slowmail">엽서에 마음을 적어 <b>느린우체통</b>에 넣으면 나중에 배달돼요.</li>
+      <li>한 사람당 응모권은 <b>1장</b>이에요.</li>
+    </ol>
+  </div>
+  <div class="warn">🌼 편자는 <b>꽃길(산책로) 가까이</b>에 떨어져 있어요. 꽃을 밟지 말고, 걸을 때는 화면 대신 앞을 봐 주세요.</div>
+  <div class="card namebox" id="namebox">
+    <label for="in-name">참가자 이름</label>
+    <input type="text" id="in-name" maxlength="10" autocomplete="off" placeholder="예: 홍길동">
+    <label for="in-phone">휴대폰 번호 뒤 4자리</label>
+    <input type="text" id="in-phone" class="num" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="0000">
+    <p class="sub" style="font-size:12px">완주 확인용이에요. 테스트판이라 이 휴대폰에만 저장돼요. 한 번 정하면 바꿀 수 없어요.</p>
+    <p class="err" id="name-err"></p>
+  </div>
+  <div class="card namebox" id="namelocked" hidden>
+    <p class="locked">🙋 <b id="lock-name"></b> 님 (<span id="lock-phone"></span>) 이어서 찾기</p>
+    <p class="sub" id="lock-note" style="font-size:13px;color:var(--green)"></p>
+    <p class="sub" style="font-size:12px">이름을 잘못 적었다면 운영부스에 말씀해 주세요.</p>
+  </div>
+  <div class="card mapcard boothbtn">
+    <div class="mi">⛺</div>
+    <div><b>운영부스 위치</b><p class="sub booth-where"></p></div>
+  </div>
+  <p class="sub" id="t-hours"></p>
+  <button class="btn main" id="btn-start">보물찾기 시작</button>
+  <p class="sub" style="text-align:center;font-size:12px">위치 정보는 보물 근처인지 확인하는 데만 쓰여요. 편자를 찾은 순간의 위치만 기록에 함께 저장돼요.</p>
+  <footer class="crew-foot"><button class="linkbtn" id="crew-open">🔒 운영진 접속 (크루·행사 관계자)</button></footer>
+</section>
+
+<!-- 위치 권한 도움말 -->
+<section class="screen" id="s-help">
+  <div class="hero"><img data-art="pin" alt="" style="width:110px;height:110px"></div>
+  <h1>위치를 켜야 보물이 보여요</h1>
+  <div class="card" id="help-body"></div>
+  <button class="btn main" id="btn-retry">다시 시도</button>
+</section>
+
+<!-- 보물찾기 -->
+<section class="screen" id="s-hunt">
+  <div id="banners"></div>
+  <div class="top">
+    <h2><img data-art="radar" class="h-icon" alt="">말편자 찾는 중</h2>
+    <span class="count" id="count">0 / 3</span>
+  </div>
+  <div class="radar" id="radar">
+    <svg class="arrow" id="arrow" viewBox="0 0 100 100" aria-hidden="true">
+      <polygon points="50,2 60,22 40,22" fill="#2F6B3A"/>
+    </svg>
+    <div class="center">
+      <div class="temp" id="temp">위치를 찾는 중…</div>
+      <div class="dist" id="dist">—</div>
+      <div class="sub" id="near-zone"></div>
+    </div>
+  </div>
+  <div class="gps"><span class="dot" id="gps-dot"></span><span id="gps-text">GPS 신호 기다리는 중</span></div>
+  <p class="sync" id="sync-state"></p>
+  <div class="slots" id="slots"></div>
+  <button class="btn yellow" id="btn-prize" disabled>완주 확인 보기</button>
+  <div class="card mapcard boothbtn" style="padding:12px 14px">
+    <div class="mi" style="width:42px;height:42px;font-size:22px">⛺</div>
+    <div><b>운영부스 위치 보기</b><p class="sub booth-where" style="font-size:13px"></p></div>
+  </div>
+  <p class="sub" style="text-align:center;font-size:12px" id="compass-hint"></p>
+</section>
+
+<!-- 완주 확인 (응모권·엽서는 운영부스에서 종이로) -->
+<section class="screen" id="s-prize">
+  <img data-art="gift" class="gift-art" alt="">
+  <h1>말편자를 모두 찾았어요! 🎉</h1>
+  <p>운영부스에서 이 화면을 보여 주면 <b>응모권 1장</b>과 <b>엽서 1장</b>을 받을 수 있어요. 추첨도 운영부스에서 해요.</p>
+  <div class="ticket">
+    <div class="t-head">말편자 완주 확인 (테스트)</div>
+    <div class="t-name" id="tk-name"></div>
+    <div class="sub" id="tk-phone"></div>
+    <div class="t-line"></div>
+    <div class="code" id="prize-code" style="font-size:26px;letter-spacing:1px">----</div>
+    <p class="sync" id="tk-server"></p>
+    <div class="t-meta" id="tk-meta"></div>
+    <div id="prize-state" style="margin-top:10px"></div>
+  </div>
+  <div class="card story" id="postcard-box">
+    <p class="lead">💌 <b>엽서 1장</b>도 함께 드려요</p>
+    <p id="pc-text" style="margin-top:6px"></p>
+  </div>
+  <div class="card" id="prize-list"></div>
+  <div class="card mapcard boothbtn">
+    <div class="mi">⛺</div>
+    <div><b>운영부스 위치</b><p class="sub booth-where"></p></div>
+  </div>
+  <button class="btn main" id="btn-redeem">(직원용) 응모권·엽서 지급 완료</button>
+  <button class="btn ghost" id="btn-back">보물찾기 화면으로</button>
+</section>
+
+<!-- 운영진: 참가자 현황·응모권 지급 (하단 「운영진 접속」 → 직원 비밀번호) -->
+<section class="screen" id="s-staff">
+  <div class="row" style="justify-content:space-between"><h1>운영진: 참가자 현황</h1><button class="btn ghost small" id="sf-exit">나가기</button></div>
+  <div class="stats">
+    <div class="stat"><b id="sf-n-all">0</b><span>참가 등록</span></div>
+    <div class="stat"><b id="sf-n-done">0</b><span>완주(응모권)</span></div>
+    <div class="stat"><b id="sf-n-given">0</b><span>지급 완료</span></div>
+  </div>
+  <input type="text" id="sf-q" autocomplete="off" placeholder="이름·뒤4자리로 찾기">
+  <div class="row">
+    <label class="row" style="font-size:14px"><input type="checkbox" id="sf-only"> 지급 대기만 보기</label>
+    <span class="sub" id="sf-time" style="margin-left:auto;font-size:12px"></span>
+    <button class="btn ghost small" id="sf-refresh">새로고침</button>
+  </div>
+  <p class="err" id="sf-msg"></p>
+  <div class="list stafflog" id="sf-list"></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:8px">
+    <b>명단 내보내기 (추첨용)</b>
+    <button class="btn ghost small" id="sf-csv">CSV로 저장 / 복사</button>
+    <textarea id="sf-out" readonly hidden></textarea>
+  </div>
+</section>
+
+<!-- 관리자 -->
+<section class="screen" id="s-admin">
+  <div class="row" style="justify-content:space-between"><h1>관리자: 보물 위치 등록</h1><button class="btn ghost small" id="a-exit">나가기</button></div>
+  <div class="card">
+    <div class="row"><span class="dot" id="a-dot"></span><b id="a-pos">GPS 기다리는 중</b></div>
+    <p class="mono" id="a-raw"></p>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px">
+    <p class="sub">보물을 둘 자리에 서서 <b>10초 동안 움직이지 말고</b> 측정하세요. 여러 번 잰 값의 평균을 씁니다. (꽃밭 안 금지)</p>
+    <input type="text" id="a-name" placeholder="보물 이름 (예: 광장 둘레 말편자)">
+    <input type="text" id="a-zone" placeholder="구역 (예: 유채꽃광장 둘레)">
+    <input type="text" id="a-story" placeholder="찾았을 때 나올 한 줄 이야기">
+    <label class="row"><input type="checkbox" id="a-gold"> 황금 말편자</label>
+    <button class="btn main" id="a-measure">현재 위치 10초 측정 → 보물 추가</button>
+    <p class="sub" id="a-measure-msg"></p>
+  </div>
+  <h2>등록된 보물</h2>
+  <div class="list" id="a-list"></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px">
+    <button class="btn yellow" id="a-use">이 목록으로 이 휴대폰에서 시험해 보기</button>
+    <button class="btn ghost" id="a-export">config.js 내보내기 (실제 배포용)</button>
+    <textarea id="a-out" readonly placeholder="내보내기를 누르면 여기에 config.js 내용이 나옵니다"></textarea>
+    <div class="row">
+      <button class="btn ghost small" id="a-copy">복사</button>
+      <button class="btn ghost small" id="a-download">파일로 저장</button>
+      <button class="btn ghost small" id="a-reset">처음 설정으로 되돌리기</button>
+    </div>
+  </div>
+  <h2>홍보용 QR코드</h2>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px" id="a-qr">
+    <p class="sub">참가자가 휴대폰 카메라로 찍으면 바로 보물찾기 주소로 들어와요. 포스터·현수막·운영부스에 붙이세요.</p>
+    <input type="text" id="qr-url" autocomplete="off">
+    <button class="btn main" id="qr-make">QR코드 만들기</button>
+    <canvas id="qr-canvas" hidden></canvas>
+    <div class="row">
+      <button class="btn ghost small" id="qr-png" disabled>PNG 이미지로 저장</button>
+      <button class="btn ghost small" id="qr-print" disabled>인쇄</button>
+    </div>
+  </div>
+  <div class="card sub" style="font-size:13px">운영부스 직원용 지급 기록 화면: 주소 끝에 <b>?staff</b> (직원 비밀번호)</div>
+</section>
+
+<!-- 운영부스 지도 -->
+<div class="modal" id="m-map">
+  <div class="card">
+    <h2 id="map-title">운영부스 위치</h2>
+    <div id="map-body"></div>
+    <p class="sub" id="map-where"></p>
+    <button class="btn main" id="map-close">닫기</button>
+  </div>
+</div>
+
+<!-- 보물 발견 -->
+<div class="modal" id="m-found">
+  <div class="card" style="position:relative">
+    <div class="petal-burst" id="petals"></div>
+    <div class="found-art" id="found-art"></div>
+    <img data-art="pony_joy" class="joy" alt="">
+    <p class="gold-label" id="found-gold" hidden>✨ 황금 말편자 ✨</p>
+    <h2 id="found-name"></h2>
+    <p class="sub" id="found-story"></p>
+    <button class="btn main" id="btn-take">보물 담기</button>
+  </div>
+</div>
+
+<!-- 직원 비밀번호 -->
+<div class="modal" id="m-pin">
+  <div class="card">
+    <h2 id="pin-title">직원 확인</h2>
+    <p class="sub" id="pin-sub">운영부스 직원 비밀번호를 입력하세요</p>
+    <input type="password" id="pin-in" inputmode="numeric" autocomplete="off" style="width:100%;font-size:22px;padding:12px;border-radius:12px;border:1px solid var(--line);text-align:center;letter-spacing:6px">
+    <p class="sub" id="pin-msg" style="color:var(--red)"></p>
+    <div class="row" style="flex-wrap:nowrap">
+      <button class="btn ghost" id="pin-cancel">취소</button>
+      <button class="btn main" id="pin-ok">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 테스트 패드 (?test) -->
+<div class="testpad" id="testpad" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:6px">
+    <b>테스트 모드 (가짜 GPS)</b><span id="tp-pos" class="mono" style="color:#cfc3ea"></span>
+  </div>
+  <div class="row" style="margin-bottom:6px">
+    <select id="tp-target"></select>
+    <button class="btn small" data-jump="30">30m 앞</button>
+    <button class="btn small" data-jump="12">12m 앞</button>
+    <button class="btn small" data-jump="5">5m 앞</button>
+  </div>
+  <div class="row">
+    <button class="btn small" data-move="n">↑ 5m</button>
+    <button class="btn small" data-move="s">↓ 5m</button>
+    <button class="btn small" data-move="w">← 5m</button>
+    <button class="btn small" data-move="e">→ 5m</button>
+    <button class="btn small" id="tp-acc">정확도 8m</button>
+    <button class="btn small" id="tp-clear">기록 지우기</button>
+  </div>
+</div>
+
+<!-- 말편자 그림 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="shoe" viewBox="0 0 100 100">
+      <path d="M22 88 L22 52 A28 28 0 0 1 78 52 L78 88 L62 88 L62 54 A12 12 0 0 0 38 54 L38 88 Z" fill="#FFD31A" stroke="#2B2A26" stroke-width="4" stroke-linejoin="round"/>
+      <g fill="#2B2A26"><circle cx="30" cy="80" r="3"/><circle cx="29" cy="64" r="3"/><circle cx="35" cy="44" r="3"/><circle cx="50" cy="36" r="3"/><circle cx="65" cy="44" r="3"/><circle cx="71" cy="64" r="3"/><circle cx="70" cy="80" r="3"/></g>
+    </symbol>
+    <symbol id="shoe-gold" viewBox="0 0 100 100">
+      <path d="M22 88 L22 52 A28 28 0 0 1 78 52 L78 88 L62 88 L62 54 A12 12 0 0 0 38 54 L38 88 Z" fill="#E7B421" stroke="#7A5A08" stroke-width="4" stroke-linejoin="round"/>
+      <g fill="#7A5A08"><circle cx="30" cy="80" r="3"/><circle cx="29" cy="64" r="3"/><circle cx="35" cy="44" r="3"/><circle cx="50" cy="36" r="3"/><circle cx="65" cy="44" r="3"/><circle cx="71" cy="64" r="3"/><circle cx="70" cy="80" r="3"/></g>
+      <g fill="#FFF6C8"><path d="M14 20 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/><path d="M84 12 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/></g>
+    </symbol>
+  </defs>
+</svg>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var BASE = window.TREASURE_CONFIG;
+  var params = new URLSearchParams(location.search);
+  var DEMO = !!window.TH_DEMO;
+  var TEST = params.has("test") || DEMO;
+  var ADMIN = params.has("admin") && !DEMO;
+  var STAFF = params.has("staff") && !DEMO;
+  var KEY = "th_" + BASE.festivalId;
+  var OVERRIDE_KEY = KEY + "_override";
+  var INAPP = window.__INAPP__ || {};
+
+  // ---------- 디자인 그림 세트: config.art = "chatgpt" | "gemini" | "" (주소 끝에 ?art=gemini 또는 #art=gemini 로 바꿔 보기) ----------
+  var ART = params.get("art") || (location.hash.match(/art=(\w+)/) || [])[1] || BASE.art || "";
+  if (ART === "none") ART = "";
+  function artUrl(n) { return (window.TH_ART_BASE || "art/") + ART + "/" + n + (/^bg/.test(n) ? ".jpg" : ".png"); }
+  if (ART) {
+    document.body.classList.add("has-art");
+    document.body.style.setProperty("--art-bg", "url(\"" + artUrl("bg") + "\")");
+    document.querySelectorAll("img[data-art]").forEach(function (im) { im.src = artUrl(im.getAttribute("data-art")); });
+  }
+
+  // ---------- 설정 (관리자 임시 목록이 있으면 그걸 사용) ----------
+  var cfg = JSON.parse(JSON.stringify(BASE));
+  var usingOverride = false;
+  try {
+    var ov = localStorage.getItem(OVERRIDE_KEY);
+    if (ov && !ADMIN) { cfg.treasures = JSON.parse(ov); usingOverride = true; }
+  } catch (e) {}
+
+  // ---------- 도구 ----------
+  function $(id) { return document.getElementById(id); }
+  function show(id) {
+    document.querySelectorAll(".screen").forEach(function (s) { s.classList.toggle("on", s.id === id); });
+    window.scrollTo(0, 0);
+  }
+  var R = 6371000;
+  function rad(d) { return d * Math.PI / 180; }
+  function dist(a, b) {
+    var dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {
+    var y = Math.sin(rad(b.lng - a.lng)) * Math.cos(rad(b.lat));
+    var x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lng - a.lng));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function offset(p, northM, eastM) {
+    return { lat: p.lat + northM / 111320, lng: p.lng + eastM / (111320 * Math.cos(rad(p.lat))) };
+  }
+  function shoeSvg(gold, size) {
+    if (ART) return '<img class="shoe-img" alt="" src="' + artUrl(gold ? "gold" : "shoe") + '" width="' + size + '" height="' + size + '">';
+    return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true"><use href="#' + (gold ? "shoe-gold" : "shoe") + '"/></svg>';
+  }
+  function fmtM(m) { return m >= 1000 ? (m / 1000).toFixed(1) + "km" : Math.round(m) + "m"; }
+
+  // ---------- 저장: 서버가 원본, 휴대폰에는 임시 사본만 ----------
+  // 참가자 기록(이름·뒤4자리·찾은 편자·응모권·지급)은 서버에 저장됩니다.
+  //  - 미리보기(아티팩트): Claude 아티팩트 DB
+  //  - 실제 사이트: config.server.url 의 구글 Apps Script(구글 시트)  → server/Code.gs, server/설치방법.md
+  //  - 둘 다 없으면: 이 기기 안에만 저장(개발용)
+  // 같은 이름+뒤4자리로 다시 시작하면(다른 휴대폰·다른 창이어도) 같은 기록을 이어서 씀 → 응모권은 1장.
+  // ---------- 테스트 계정 (이름에 config.testerName, 기본 hsk9797 입력) ----------
+  // 뒤 4자리 없이 바로 시작. 기록은 서버로 보내지 않고 이 창(sessionStorage)에만 둠 → 참가자 명단에 안 섞임.
+  // 창(탭)을 닫으면 자동 삭제. 닫았다가 같은 탭이 1분 넘게 지나 되살아나도 삭제(새로고침은 유지).
+  var TESTER_NAME = String(BASE.testerName || "hsk9797").toLowerCase();
+  var TKEY = KEY + "_tester", TLEFT = TKEY + "_left";
+  var TESTER = false;
+  function isTesterName(n) { return !!TESTER_NAME && normName(n).toLowerCase() === TESTER_NAME; }
+  function wipeTester() { TESTER = false; try { [TKEY, TLEFT, KEY, KEY + "_server"].forEach(function (k) { sessionStorage.removeItem(k); }); } catch (e) {} }
+  try {
+    if (sessionStorage.getItem(TKEY)) {
+      var tLeft = +sessionStorage.getItem(TLEFT) || 0;
+      if (tLeft && Date.now() - tLeft > 60000) wipeTester(); else { TESTER = true; sessionStorage.removeItem(TLEFT); }
+    }
+  } catch (e) {}
+  window.addEventListener("pagehide", function () { if (TESTER) try { sessionStorage.setItem(TLEFT, String(Date.now())); } catch (e) {} });
+  function store() { return TESTER ? sessionStorage : localStorage; }
+
+  var EMPTY = { id: "", code: "", name: "", phone: "", found: {}, ticketAt: 0, redeemed: 0, pending: [] };
+  var st = JSON.parse(JSON.stringify(EMPTY));
+  function loadSt() { try { var raw = store().getItem(KEY); if (raw) st = Object.assign(JSON.parse(JSON.stringify(EMPTY)), JSON.parse(raw)); } catch (e) {} if (!st.id) st.name = ""; }
+  loadSt();
+  function save() { try { store().setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+
+  function newCode() {
+    var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", c = "", rnd = new Uint32Array(6);
+    try { crypto.getRandomValues(rnd); } catch (e) { for (var k = 0; k < 6; k++) rnd[k] = Math.floor(Math.random() * 1e9); }
+    for (var i = 0; i < 6; i++) c += chars[rnd[i] % chars.length];
+    return c;
+  }
+  function normName(s) { return String(s || "").replace(/\s+/g, ""); }
+  function personId(name, phone) {
+    // 이름+뒤4자리 → 짧은 고유 id (FNV-1a)
+    var s = normName(name) + "|" + phone, h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return "p" + h.toString(36) + s.length.toString(36);
+  }
+
+  // 서버 규칙 (아티팩트 DB·기기 저장에서 사용. 구글 Apps Script(server/Code.gs)도 같은 규칙)
+  function serverLogic(table, req) {
+    var now = Date.now();
+    function pub(r) { return { id: r.id, code: r.code, name: r.name, phone: r.phone, found: r.found || {}, ticketAt: r.ticketAt || 0, redeemed: r.redeemedAt || 0, createdAt: r.createdAt }; }
+    function need(r) { if (!r) throw new Error("참가 기록을 찾을 수 없어요"); return r; }
+    function staffOk() { if (String(req.pin) !== String(cfg.staffPin)) throw new Error("직원 비밀번호가 맞지 않아요"); }
+    if (req.action === "register") {
+      var id = personId(req.name, req.phone);
+      return table.get(id).then(function (r) {
+        if (r) return { ok: true, resumed: true, rec: pub(r) };
+        r = { id: id, code: newCode(), name: String(req.name).trim(), phone: req.phone, found: {}, ticketAt: 0, redeemedAt: 0, createdAt: now, updatedAt: now };
+        return table.put(r).then(function () { return { ok: true, resumed: false, rec: pub(r) }; });
+      });
+    }
+    if (req.action === "get") return table.get(req.id).then(function (r) { need(r); if (r.code !== req.code) throw new Error("코드 불일치"); return { ok: true, rec: pub(r) }; });
+    if (req.action === "found") {
+      return table.get(req.id).then(function (r) {
+        need(r); if (r.code !== req.code) throw new Error("코드 불일치");
+        r.found = Object.assign({}, r.found || {});
+        (req.items || []).forEach(function (it) { if (!r.found[it.tid]) r.found[it.tid] = it.at || now; r.lastLat = it.lat; r.lastLng = it.lng; });
+        if (!r.ticketAt && Object.keys(r.found).length >= goal()) r.ticketAt = now;
+        r.updatedAt = now;
+        return table.put(r).then(function () { return { ok: true, rec: pub(r) }; });
+      });
+    }
+    if (req.action === "redeem") {
+      staffOk();
+      return table.get(req.id).then(function (r) {
+        need(r);
+        if (!r.ticketAt) throw new Error("아직 말편자를 다 찾지 않았어요");
+        if (r.redeemedAt) return { ok: false, error: "이미 " + new Date(r.redeemedAt).toLocaleTimeString("ko-KR") + "에 지급했어요", rec: pub(r) };
+        r.redeemedAt = now; r.updatedAt = now;
+        return table.put(r).then(function () { return { ok: true, rec: pub(r) }; });
+      });
+    }
+    if (req.action === "list") { staffOk(); return table.all().then(function (rows) { return { ok: true, rows: rows.map(pub) }; }); }
+    throw new Error("알 수 없는 요청");
+  }
+
+  var Server = (function () {
+    var mode = DEMO ? "artifact" : (cfg.server && cfg.server.url ? "gas" : "local");
+    var dbP = null;
+    function artifactTable() {
+      if (!dbP) dbP = new Promise(function (res) {
+        if (!window.claude || !window.claude.use) return res(null);
+        var t = setTimeout(function () { res(null); }, 15000);
+        window.claude.use("db").then(function (db) { clearTimeout(t); res(db); }, function () { clearTimeout(t); res(null); });
+      });
+      return dbP.then(function (db) {
+        if (!db) { mode = "local"; return localTable(); }
+        var col = db.collection("participants");
+        return {
+          get: function (id) { return col.doc(id).get().then(function (s) { return s.exists ? JSON.parse(JSON.stringify(s.data())) : null; }); },
+          put: function (r) { return col.doc(r.id).set(r); },
+          all: function () { return col.get().then(function (q) { return q.docs.map(function (d) { return d.data(); }); }); }
+        };
+      });
+    }
+    function localTable(S) {
+      S = S || localStorage;
+      var K = KEY + "_server";
+      function load() { try { return JSON.parse(S.getItem(K)) || {}; } catch (e) { return {}; } }
+      return {
+        get: function (id) { return Promise.resolve(load()[id] || null); },
+        put: function (r) { var t = load(); t[r.id] = r; S.setItem(K, JSON.stringify(t)); return Promise.resolve(); },
+        all: function () { var t = load(); return Promise.resolve(Object.keys(t).map(function (k) { return t[k]; })); }
+      };
+    }
+    function call(req) {
+      var p;
+      if (TESTER && req.action !== "list") {
+        // 테스트 계정: 서버로 보내지 않고 이 창 안에서만 처리
+        p = serverLogic(localTable(sessionStorage), req);
+      } else if (mode === "gas") {
+        // text/plain 으로 보내면 구글 Apps Script가 별도 허가 요청 없이 받음
+        p = fetch(cfg.server.url, { method: "POST", body: JSON.stringify(req) }).then(function (r) { return r.json(); });
+      } else {
+        p = (mode === "artifact" ? artifactTable() : Promise.resolve(localTable())).then(function (tb) { return serverLogic(tb, req); });
+      }
+      var to = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("서버 응답이 늦어요. 인터넷 연결을 확인해 주세요")); }, 20000); });
+      return Promise.race([p, to]).then(function (res) {
+        if (!res || (!res.ok && !res.rec)) throw new Error((res && res.error) || "서버 오류");
+        return res;
+      });
+    }
+    return { call: call, mode: function () { return mode; } };
+  })();
+
+  function applyRec(rec) {
+    if (!rec) return;
+    st.id = rec.id; st.code = rec.code; st.name = rec.name; st.phone = rec.phone;
+    var merged = Object.assign({}, rec.found || {});
+    (st.pending || []).forEach(function (it) { if (!merged[it.tid]) merged[it.tid] = it.at; });
+    st.found = merged; st.ticketAt = rec.ticketAt || 0; st.redeemed = rec.redeemed || 0;
+    save();
+  }
+  // 찾은 편자를 서버로 보냄 (전파가 약하면 휴대폰에 모아 두었다가 다시 시도)
+  var syncing = false, syncErr = "";
+  // 운영진이 서버에서 기록을 지우면(리셋) 이 기기의 진행 상태도 처음으로 되돌린다
+  function resetIfGone(e) {
+    if (e && /찾을 수 없/.test(e.message || "")) { if (TESTER) wipeTester(); else try { localStorage.removeItem(KEY); } catch (x) {} location.reload(); }
+  }
+  function syncFound() {
+    if (syncing || !st.id || !(st.pending || []).length) return Promise.resolve();
+    syncing = true;
+    var items = st.pending.slice();
+    return Server.call({ action: "found", id: st.id, code: st.code, items: items }).then(function (res) {
+      st.pending = st.pending.filter(function (it) { return !items.some(function (x) { return x.tid === it.tid; }); });
+      syncErr = ""; applyRec(res.rec);
+    }, function (e) { syncErr = e.message; resetIfGone(e); }).then(function () {
+      syncing = false; updateSyncUI();
+    });
+  }
+  setInterval(function () { syncFound(); }, 5000);
+  window.addEventListener("online", function () { syncFound(); });
+  function updateSyncUI() {
+    var el = $("sync-state"); if (!el) return;
+    var n = (st.pending || []).length;
+    el.textContent = !st.id ? "" : TESTER ? "🧪 테스트 계정 · 이 창에만 저장(서버 X)" : n ?"☁️ 서버에 저장 중… (" + n + "개 대기" + (syncErr ? " · 연결 확인 중" : "") + ")" : "☁️ 서버에 저장됨";
+    el.className = "sync" + (n ? " wait" : " ok");
+    if ($("s-prize").classList.contains("on")) openPrize();
+  }
+  // 다른 창(탭)에서 바뀐 기록을 바로 반영 → 창을 여러 개 띄워도 응모권은 1장
+  window.addEventListener("storage", function (e) {
+    if (e.key !== KEY) return;
+    loadSt();
+    if ($("s-hunt").classList.contains("on")) render();
+    if ($("s-prize").classList.contains("on")) openPrize();
+    if ($("s-intro").classList.contains("on")) initIntro();
+  });
+  function foundCount() { return cfg.treasures.filter(function (t) { return st.found[t.id]; }).length; }
+  // goal: 0 이거나 보물 수 이상이면 "모두"
+  function goal() { var g = +cfg.goal || 0; return g > 0 && g < cfg.treasures.length ? g : cfg.treasures.length; }
+
+  // ---------- 운영 시간 ----------
+  function isOpen() {
+    if (TEST || TESTER) return true;
+    var now = new Date();
+    if (cfg.dates && cfg.dates.length) {
+      var d = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+      if (cfg.dates.indexOf(d) < 0) return false;
+    }
+    if (cfg.hours && cfg.hours.open && cfg.hours.close) {
+      // 화면에는 open~close 로 보이지만 실제로는 앞뒤 graceMin(기본 2분) 여유를 둠 (10:00~17:00 → 09:58~17:02)
+      var g = cfg.hours.graceMin != null ? +cfg.hours.graceMin : 2;
+      var sec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      var o = cfg.hours.open.split(":"), cl = cfg.hours.close.split(":");
+      if (sec < (+o[0] * 60 + +o[1] - g) * 60 || sec >= (+cl[0] * 60 + +cl[1] + g) * 60) return false;
+    }
+    return true;
+  }
+
+  // ---------- 소리·진동 (아이폰은 진동 대신 화면 효과) ----------
+  var audio = null;
+  function unlockAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio = audio || new AC();
+      if (audio.state === "suspended") audio.resume();
+      var o = audio.createOscillator(), g = audio.createGain();
+      g.gain.value = 0.0001; o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.02);
+    } catch (e) {}
+  }
+  function chime(gold) {
+    try { if (navigator.vibrate) navigator.vibrate(gold ? [120, 60, 120, 60, 300] : [150, 80, 150]); } catch (e) {}
+    if (!audio) return;
+    try {
+      var notes = gold ? [659, 784, 988, 1319] : [784, 988, 1175];
+      notes.forEach(function (f, i) {
+        var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.13;
+        o.type = "triangle"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.4);
+      });
+    } catch (e) {}
+  }
+
+  // ---------- 화면 꺼짐 방지 (화면이 꺼지면 GPS도 멈춤) ----------
+  var wakeLock = null;
+  function keepAwake() {
+    if (!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function (w) { wakeLock = w; }).catch(function () {});
+  }
+
+  // ---------- 나침반 (아이폰은 버튼 누를 때 허락 필요) ----------
+  var heading = null;
+  function onOrient(e) {
+    if (typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
+    else if (e.absolute && typeof e.alpha === "number") heading = (360 - e.alpha) % 360;
+  }
+  function startCompass() {
+    try {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        return DeviceOrientationEvent.requestPermission().then(function (r) {
+          if (r === "granted") window.addEventListener("deviceorientation", onOrient, true);
+        }).catch(function () {});
+      }
+      if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", onOrient, true);
+      else window.addEventListener("deviceorientation", onOrient, true);
+    } catch (e) {}
+    return Promise.resolve();
+  }
+
+  // ---------- 위치 ----------
+  var watchId = null, pos = null, streak = { id: null, n: 0 }, modalOpen = false, lastFixAt = 0;
+
+  function startGPS() {
+    if (TEST) { startTest(); return; }
+    if (!window.isSecureContext) { helpScreen("https"); return; }
+    if (!("geolocation" in navigator)) { helpScreen("none"); return; }
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      lastFixAt = Date.now();
+      onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+    }, function (err) {
+      if (err.code === 1) helpScreen("denied");
+      else { $("gps-text").textContent = "GPS 신호를 찾는 중… (하늘이 보이는 곳으로 가 주세요)"; $("gps-dot").className = "dot bad"; }
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  }
+
+  // 화면을 다시 켜거나 브라우저로 돌아오면 GPS·화면켜짐 다시 시작 (아이폰 사파리 대책)
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && $("s-hunt").classList.contains("on")) {
+      keepAwake();
+      if (!TEST && Date.now() - lastFixAt > 5000) startGPS();
+    }
+  });
+
+  function onFix(lat, lng, acc) {
+    pos = { lat: lat, lng: lng, acc: acc };
+    var dot = $("gps-dot"), txt = $("gps-text");
+    var weak = acc > cfg.maxAccuracy;
+    dot.className = "dot " + (acc <= 10 ? "good" : weak ? "bad" : "mid");
+    txt.textContent = "GPS 오차 약 " + Math.round(acc) + "m" + (weak ? " · 신호가 약해요. 하늘이 트인 곳으로!" : "");
+    render();
+
+    if (!isOpen() || modalOpen) return;
+    if (weak) { streak = { id: null, n: 0 }; return; }
+    var best = null;
+    cfg.treasures.forEach(function (t) {
+      if (st.found[t.id]) return;
+      var d = dist(pos, t);
+      if (d <= cfg.radius && (!best || d < best.d)) best = { t: t, d: d };
+    });
+    if (!best) { streak = { id: null, n: 0 }; return; }
+    streak = streak.id === best.t.id ? { id: best.t.id, n: streak.n + 1 } : { id: best.t.id, n: 1 };
+    if (streak.n >= (cfg.confirmFixes || 1)) { streak = { id: null, n: 0 }; showFound(best.t); }
+  }
+
+  // ---------- 화면 그리기 ----------
+  function render() {
+    var n = foundCount(), g = goal();
+    $("count").textContent = n + " / " + g;
+    $("btn-prize").disabled = n < g;
+    $("btn-prize").textContent = n < g ? "말편자 " + (g - n) + "개 더 찾으면 응모권!" : "완주 확인 보기 ✔";
+
+    // 슬롯은 처음 한 번만 만들고, 찾으면 클래스만 바꿈 (꽃 덤불이 갈라지는 애니메이션)
+    var slots = $("slots");
+    if (slots.children.length !== cfg.treasures.length) {
+      slots.innerHTML = "";
+      cfg.treasures.forEach(function (t) {
+        var el = document.createElement("div");
+        el.className = "slot" + (t.golden ? " gold" : "");
+        el.dataset.id = t.id;
+        el.innerHTML = shoeSvg(t.golden, 40) + '<div class="lb"></div><div class="bush"></div><span class="q">?</span>';
+        slots.appendChild(el);
+      });
+    }
+    cfg.treasures.forEach(function (t, i) {
+      var got = !!st.found[t.id], el = slots.children[i];
+      el.classList.toggle("got", got);
+      el.querySelector(".lb").textContent = got ? t.name : (t.golden ? "황금 ???" : t.zone);
+    });
+
+    var banners = $("banners"); banners.innerHTML = "";
+    if (!isOpen()) banners.insertAdjacentHTML("beforeend", '<div class="banner closed">지금은 운영 시간이 아니에요 (' + (cfg.hours ? cfg.hours.open + "~" + cfg.hours.close : "") + ")</div>");
+    if (usingOverride) banners.insertAdjacentHTML("beforeend", '<div class="banner admin">관리자 시험 목록 사용 중 <button class="btn small ghost" id="clear-ov">원래대로</button></div>');
+    if (DEMO) banners.insertAdjacentHTML("beforeend", '<div class="banner test">미리보기 — 아래 패드로 걸어가 보세요. 실제 GPS는 https 배포판에서 동작해요</div>');
+    else if (TEST) banners.insertAdjacentHTML("beforeend", '<div class="banner test">테스트 모드 — 가짜 위치입니다</div>');
+    var cb = $("clear-ov"); if (cb) cb.onclick = function () { localStorage.removeItem(OVERRIDE_KEY); location.reload(); };
+
+    var left = cfg.treasures.filter(function (t) { return !st.found[t.id]; });
+    var radar = $("radar"), arrow = $("arrow");
+    if (!pos) return;
+    if (!left.length) {
+      $("temp").textContent = "모든 보물을 찾았어요!"; $("dist").textContent = "🎉"; $("near-zone").textContent = "";
+      radar.classList.remove("hot"); arrow.classList.remove("on"); return;
+    }
+    var near = null;
+    left.forEach(function (t) { var d = dist(pos, t); if (!near || d < near.d) near = { t: t, d: d }; });
+    var d = near.d;
+    $("temp").textContent = d <= cfg.radius ? "바로 여기예요!" : d <= 30 ? "아주 뜨거워요! 🔥" : d <= 80 ? "따뜻해요" : d <= 200 ? "조금 차가워요" : "아직 멀어요 ❄️";
+    $("dist").textContent = cfg.showDistance ? fmtM(d) : "";
+    $("near-zone").textContent = near.t.golden ? "어딘가의 황금 편자" : near.t.zone + " 쪽";
+    radar.classList.toggle("hot", d <= 30);
+    if (heading !== null) {
+      arrow.classList.add("on");
+      arrow.style.transform = "rotate(" + ((bearing(pos, near.t) - heading + 360) % 360) + "deg)";
+      $("compass-hint").textContent = "화살표는 휴대폰을 눕혀 들었을 때 가장 정확해요.";
+    } else {
+      arrow.classList.remove("on");
+      $("compass-hint").textContent = "걸으면서 거리가 줄어드는 쪽으로 가 보세요.";
+    }
+  }
+  setInterval(function () { if ($("s-hunt").classList.contains("on") && pos) render(); }, 500);
+
+  // ---------- 보물 발견 ----------
+  var current = null;
+  function showFound(t) {
+    current = t; modalOpen = true;
+    $("found-art").innerHTML = shoeSvg(t.golden, 150);
+    $("found-gold").hidden = !t.golden;
+    $("found-name").textContent = t.name;
+    $("found-story").textContent = t.story || "";
+    // 꽃잎이 흩날리는 효과
+    var pb = $("petals"); pb.innerHTML = "";
+    for (var k = 0; k < 16; k++) {
+      var a = k / 16 * Math.PI * 2, r = 90 + Math.random() * 70, p = document.createElement("i");
+      p.style.setProperty("--dx", Math.cos(a) * r + "px"); p.style.setProperty("--dy", Math.sin(a) * r + "px");
+      p.style.animationDelay = (Math.random() * .15) + "s";
+      if (t.golden && k % 2) p.style.background = "#E7B421";
+      pb.appendChild(p);
+    }
+    $("m-found").classList.add("on");
+    try { $("btn-take").focus({ preventScroll: false }); } catch (e) {}
+    chime(t.golden);
+  }
+  $("btn-take").onclick = function () {
+    if (current && !st.found[current.id]) {
+      var at = Date.now();
+      st.found[current.id] = at;
+      st.pending = (st.pending || []).concat([{ tid: current.id, at: at, lat: pos ? +pos.lat.toFixed(6) : null, lng: pos ? +pos.lng.toFixed(6) : null, acc: pos ? Math.round(pos.acc) : null }]);
+      save(); syncFound(); updateSyncUI();
+    }
+    current = null; modalOpen = false;
+    $("m-found").classList.remove("on");
+    render();
+    if (foundCount() >= goal() && !st.redeemed) setTimeout(openPrize, 600);
+  };
+
+  // ---------- 응모권 ----------
+  function hhmm(ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function openPrize() {
+    if (foundCount() < goal()) { show("s-hunt"); render(); return; }
+    var confirmed = !!st.ticketAt && !(st.pending || []).length;
+    // 응모 번호는 쓰지 않음(응모권은 운영부스에서 종이로 받아 직접 적어 응모함에 넣음). 내부 code는 기록 확인용으로만 사용
+    $("prize-code").textContent = confirmed ? "✔ 말편자 " + foundCount() + "개 모두 찾음" : "확인 중";
+    $("tk-server").textContent = TESTER ? "🧪 테스트용 완주 확인 · 실제 지급 대상 아님" : confirmed ? "✔ 서버에 기록된 완주" :"☁️ 서버에 저장하는 중이에요… 인터넷이 되는 곳에서 잠시 기다려 주세요";
+    $("tk-server").className = "sync " + (confirmed ? "ok" : "wait");
+    $("tk-name").textContent = (st.name || "이름 없음") + " 님";
+    $("tk-phone").textContent = TESTER ? "테스트 계정" : st.phone ? "휴대폰 뒤 4자리 " + st.phone : "";
+    var d = new Date(st.ticketAt || Date.now());
+    $("tk-meta").textContent = "완주 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + hhmm(d.getTime()) + " · 응모권 1인 1매";
+    var list = $("prize-list"); list.innerHTML = "";
+    cfg.treasures.forEach(function (t) {
+      if (!st.found[t.id]) return;
+      var p = document.createElement("p");
+      p.textContent = (t.golden ? "✨ " : "• ") + t.name + "  (" + hhmm(st.found[t.id]) + ")";
+      list.appendChild(p);
+    });
+    $("pc-text").textContent = slowMailText();
+    $("prize-state").innerHTML = st.redeemed ? '<span class="stamp">응모권·엽서 지급 완료</span>' : "";
+    $("btn-redeem").hidden = !!st.redeemed || !confirmed;
+    if (!$("s-prize").classList.contains("on")) show("s-prize");
+  }
+  function slowMailText() {
+    var pc = cfg.postcard || {};
+    return pc.text || "받은 엽서에 소중한 사람에게 마음을 적어 운영부스 옆 느린우체통에 넣어 주세요. 정해진 날에 배달돼요.";
+  }
+
+  // ---------- 운영부스 위치 (배치도 이미지가 생기면 config.booth.map 에 경로 입력) ----------
+  function boothWhere() { var b = cfg.booth || {}; return b.where || "축제장 배치도가 확정되면 안내해 드려요"; }
+  function placeholderMap() {
+    // 배치도 전 임시 그림: 유채꽃밭·꽃길·운영부스(위치 미정)
+    return '<svg class="mapview" viewBox="0 0 320 220" role="img" aria-label="임시 지도">' +
+      '<rect width="320" height="220" fill="#FFFBEA"/>' +
+      '<g fill="#FFD31A" stroke="#E8B21C"><rect x="18" y="20" width="120" height="76" rx="14"/><rect x="182" y="20" width="120" height="76" rx="14"/><rect x="18" y="124" width="120" height="76" rx="14"/></g>' +
+      '<g fill="#2F6B3A" font-size="12" font-weight="700" text-anchor="middle"><text x="78" y="62">유채꽃밭</text><text x="242" y="62">유채꽃밭</text><text x="78" y="166">유채꽃밭</text></g>' +
+      '<path d="M0 110 H320 M160 0 V220" stroke="#C9B98A" stroke-width="10" stroke-dasharray="2 8" stroke-linecap="round"/>' +
+      '<rect x="190" y="132" width="104" height="60" rx="12" fill="#2F6B3A"/>' +
+      '<text x="242" y="158" fill="#fff" font-size="14" font-weight="800" text-anchor="middle">⛺ 운영부스</text>' +
+      '<text x="242" y="178" fill="#FFF4C2" font-size="11" text-anchor="middle">위치 안내 예정</text></svg>';
+  }
+  function openMap() {
+    var b = cfg.booth || {};
+    $("map-title").textContent = (b.name || "운영부스") + " 위치";
+    $("map-body").innerHTML = b.map ? '<img class="mapview" alt="축제장 배치도" src="' + String(b.map).replace(/"/g, "&quot;") + '">' : placeholderMap();
+    $("map-where").textContent = boothWhere();
+    $("m-map").classList.add("on");
+  }
+  document.querySelectorAll(".boothbtn").forEach(function (el) { el.onclick = openMap; });
+  document.querySelectorAll(".booth-where").forEach(function (el) { el.textContent = boothWhere(); });
+  $("map-close").onclick = function () { $("m-map").classList.remove("on"); };
+  $("btn-prize").onclick = openPrize;
+  $("btn-back").onclick = function () { show("s-hunt"); render(); };
+  // 직원 비밀번호: 브라우저 입력창(prompt) 대신 화면 안 입력칸 (미리보기에서도 동작)
+  // 비밀번호 창 (브라우저 prompt 대신 화면 안 입력칸 — 미리보기에서도 동작)
+  var pinHandler = null;
+  function askPin(title, sub, handler) {
+    $("pin-title").textContent = title; $("pin-sub").textContent = sub;
+    $("pin-in").value = ""; $("pin-msg").textContent = ""; $("pin-ok").disabled = false;
+    pinHandler = handler;
+    $("m-pin").classList.add("on"); $("pin-in").focus();
+  }
+  function pinDone() { $("m-pin").classList.remove("on"); pinHandler = null; }
+  $("pin-cancel").onclick = pinDone;
+  $("pin-ok").onclick = function () {
+    if (!pinHandler) return;
+    var v = $("pin-in").value.trim(); $("pin-ok").disabled = true; $("pin-msg").textContent = "확인 중…";
+    Promise.resolve(pinHandler(v)).then(function (ok) {
+      $("pin-ok").disabled = false;
+      if (ok === false) $("pin-msg").textContent = "비밀번호가 맞지 않아요."; else pinDone();
+    }, function (e) { $("pin-ok").disabled = false; $("pin-msg").textContent = e.message; });
+  };
+  $("pin-in").onkeydown = function (e) { if (e.key === "Enter") $("pin-ok").click(); };
+  $("btn-redeem").onclick = function () {
+    askPin("직원 확인", "운영부스 직원 비밀번호를 입력하세요", function (pin) {
+      return Server.call({ action: "redeem", id: st.id, pin: pin }).then(function (res) {
+        applyRec(res.rec); openPrize();
+        if (!res.ok) throw new Error(res.error);
+      });
+    });
+  };
+
+  // ---------- 도움말 (아이폰/안드로이드 따로) ----------
+  function helpScreen(kind) {
+    var b = $("help-body");
+    if (kind === "https") {
+      b.innerHTML = "<p>이 주소는 보안 연결(https)이 아니라서 휴대폰이 위치를 알려 주지 않아요. <b>https://</b> 로 시작하는 주소로 열어 주세요.</p>";
+    } else if (kind === "none") {
+      b.innerHTML = "<p>이 브라우저는 위치 기능을 지원하지 않아요. 아이폰은 <b>Safari</b>, 안드로이드는 <b>Chrome</b>으로 열어 주세요.</p>";
+    } else if (INAPP.isIOS) {
+      b.innerHTML = "<p><b>아이폰</b>은 이렇게 켜 주세요.</p><ol class='help-steps'>" +
+        "<li><b>설정 → 개인정보 보호 및 보안 → 위치 서비스</b>가 켜져 있는지 확인</li>" +
+        "<li>같은 화면 아래 <b>Safari 웹 사이트</b> → <b>앱을 사용하는 동안</b> 선택, <b>정확한 위치</b> 켜기</li>" +
+        "<li>Safari 주소창 왼쪽 <b>가가(aA)</b> → <b>웹 사이트 설정 → 위치 → 허용</b></li>" +
+        "<li>이 화면으로 돌아와 <b>다시 시도</b></li></ol>";
+    } else {
+      b.innerHTML = "<p><b>안드로이드</b>는 이렇게 켜 주세요.</p><ol class='help-steps'>" +
+        "<li>화면 위에서 아래로 내려 <b>위치</b>를 켜기</li>" +
+        "<li>Chrome 주소창 왼쪽 <b>자물쇠(또는 설정) 아이콘 → 권한 → 위치 → 허용</b></li>" +
+        "<li>이 화면으로 돌아와 <b>다시 시도</b></li></ol>";
+    }
+    show("s-help");
+  }
+  $("btn-retry").onclick = function () { show("s-hunt"); render(); startGPS(); };
+
+  // ---------- 시작 ----------
+  function initIntro() {
+    $("t-title").textContent = cfg.title;
+    $("t-sub").textContent = cfg.subtitle;
+    $("t-radius").textContent = cfg.radius;
+    $("t-goal").textContent = goal();
+    $("t-total").textContent = cfg.treasures.length;
+    $("t-hours").textContent = cfg.hours ? "운영 시간: " + cfg.hours.open + " ~ " + cfg.hours.close + (TEST || TESTER ?" (테스트 모드는 시간 제한 없음)" : "") : "";
+    if (cfg.postcard && cfg.postcard.enabled === false) $("t-slowmail").hidden = true;
+    document.title = cfg.title;
+    var named = !!st.name;
+    $("namebox").hidden = named; $("namelocked").hidden = !named;
+    if (named) { $("lock-name").textContent = st.name; $("lock-phone").textContent = TESTER ? "테스트 계정" : "뒤 4자리 " + st.phone; }
+    $("btn-start").textContent = named ? (foundCount() >= goal() ? "내 완주 확인 보기" : foundCount() ? "이어서 찾기" : "보물찾기 시작") : "보물찾기 시작";
+  }
+  var pendingName = "";
+  ["in-name", "in-phone"].forEach(function (id) {
+    $(id).oninput = function () { pendingName = ""; $("name-err").textContent = ""; $("name-err").style.color = ""; $("btn-start").textContent = "보물찾기 시작"; };
+  });
+  $("btn-start").onclick = function () {
+    if (!st.name) {
+      var nm = $("in-name").value.replace(/\s+/g, " ").trim(), ph = $("in-phone").value.trim();
+      if (isTesterName(nm)) {
+        // 테스트 계정: 뒤 4자리·재확인 없이 바로 등록 (이 창에만)
+        TESTER = true;
+        try { sessionStorage.setItem(TKEY, "1"); } catch (e) {}
+        Server.call({ action: "register", name: nm, phone: "0000" }).then(function (res) {
+          st = JSON.parse(JSON.stringify(EMPTY)); applyRec(res.rec);
+          showTesterRibbon(); initIntro(); updateSyncUI();
+          $("lock-note").textContent = "🧪 테스트 계정이에요. 기록은 서버에 안 남고, 창을 닫으면 지워져요.";
+        }, function (e) {
+          TESTER = false;
+          $("name-err").style.color = ""; $("name-err").textContent = "테스트 계정을 열지 못했어요: " + e.message;
+        });
+        return;
+      }
+      if (nm.length < 2) { $("name-err").textContent = "이름을 2글자 이상 적어 주세요."; $("in-name").focus(); return; }
+      if (!/^\d{4}$/.test(ph)) { $("name-err").textContent = "휴대폰 번호 뒤 4자리(숫자)를 적어 주세요."; $("in-phone").focus(); return; }
+      // 확인 한 번 더 (미리보기 안에서는 confirm 창이 막힐 수 있어 화면 안에서 확인)
+      var key = nm + "|" + ph;
+      if (pendingName !== key) {
+        pendingName = key;
+        $("name-err").innerHTML = "";
+        $("name-err").textContent = "「" + nm + " 님 · 뒤 4자리 " + ph + "」 맞으면 아래 버튼을 한 번 더 눌러 주세요. 나중에 바꿀 수 없어요.";
+        $("name-err").style.color = "var(--green)";
+        $("btn-start").textContent = "맞아요, 시작할게요";
+        return;
+      }
+      // 서버에 참가 등록 (같은 이름+뒤4자리가 이미 있으면 그 기록을 이어서 씀)
+      var btn = $("btn-start"); btn.disabled = true; btn.textContent = "서버에 등록하는 중…";
+      Server.call({ action: "register", name: nm, phone: ph }).then(function (res) {
+        st = JSON.parse(JSON.stringify(EMPTY)); applyRec(res.rec);
+        btn.disabled = false; initIntro();
+        $("lock-note").textContent = res.resumed ? "전에 등록한 기록을 불러왔어요. 찾은 편자 " + foundCount() + "개" : "등록 완료! 아래 버튼을 눌러 시작하세요.";
+      }, function (e) {
+        btn.disabled = false; btn.textContent = "맞아요, 시작할게요";
+        $("name-err").style.color = ""; $("name-err").textContent = "등록하지 못했어요: " + e.message;
+      });
+      return;
+    }
+    if (foundCount() >= goal()) { openPrize(); return; }
+    // 아이폰 사파리: 소리·나침반·위치 허락은 반드시 버튼을 누른 순간에 요청해야 함
+    unlockAudio();
+    keepAwake();
+    startCompass().then(function () {
+      show("s-hunt"); render(); startGPS();
+    });
+  };
+
+  // ---------- 테스트 모드 (?test) ----------
+  var tp = { acc: 8 };
+  function startTest() {
+    document.body.classList.add("testing");
+    $("testpad").hidden = false;
+    var sel = $("tp-target"); sel.innerHTML = "";
+    cfg.treasures.forEach(function (t, i) { var o = document.createElement("option"); o.value = i; o.textContent = t.name; sel.appendChild(o); });
+    var start = offset(cfg.treasures[0], 60, 0);
+    tp.lat = start.lat; tp.lng = start.lng;
+    tpFix();
+  }
+  function tpFix() { $("tp-pos").textContent = tp.lat.toFixed(5) + ", " + tp.lng.toFixed(5) + " ±" + tp.acc + "m"; onFix(tp.lat, tp.lng, tp.acc); }
+  // 실제 GPS처럼 1초마다 같은 위치를 다시 보냄 (확인 2회 규칙 시험용)
+  setInterval(function () { if (TEST && tp.lat && $("s-hunt").classList.contains("on")) tpFix(); }, 1000);
+  document.querySelectorAll("[data-jump]").forEach(function (b) {
+    b.onclick = function () { var t = cfg.treasures[+$("tp-target").value]; var p = offset(t, +b.dataset.jump, 0); tp.lat = p.lat; tp.lng = p.lng; tpFix(); };
+  });
+  document.querySelectorAll("[data-move]").forEach(function (b) {
+    b.onclick = function () { var m = { n: [5, 0], s: [-5, 0], e: [0, 5], w: [0, -5] }[b.dataset.move]; var p = offset(tp, m[0], m[1]); tp.lat = p.lat; tp.lng = p.lng; tpFix(); };
+  });
+  $("tp-acc").onclick = function () { tp.acc = tp.acc === 8 ? 45 : 8; $("tp-acc").textContent = "정확도 " + tp.acc + "m"; tpFix(); };
+  $("tp-clear").onclick = function () {
+    // 테스트용: 이름까지 지우고 처음 화면으로
+    if (TESTER) { wipeTester(); location.reload(); return; }
+    st = JSON.parse(JSON.stringify(EMPTY)); save(); updateSyncUI();
+    var p = offset(cfg.treasures[0], 60, 0); tp.lat = p.lat; tp.lng = p.lng;
+    $("in-name").value = ""; $("in-phone").value = ""; pendingName = "";
+    initIntro(); show("s-intro");
+  };
+
+  // ---------- 관리자 모드 (?admin) ----------
+  $("a-exit").onclick = function () { location.href = location.pathname + location.hash; };
+  function initAdmin() {
+    var ADMIN_KEY = KEY + "_admin";
+    var list;
+    try { list = JSON.parse(localStorage.getItem(ADMIN_KEY)) || JSON.parse(JSON.stringify(BASE.treasures)); } catch (e) { list = JSON.parse(JSON.stringify(BASE.treasures)); }
+    var here = null, sampling = null;
+    function saveList() { localStorage.setItem(ADMIN_KEY, JSON.stringify(list)); }
+
+    function drawList() {
+      var box = $("a-list"); box.innerHTML = "";
+      list.forEach(function (t, i) {
+        var el = document.createElement("div"); el.className = "item";
+        var left = document.createElement("div");
+        var nm = document.createElement("b"); nm.textContent = (t.golden ? "✨ " : "") + t.name;
+        var sub = document.createElement("div"); sub.className = "mono";
+        sub.textContent = t.zone + " · " + t.lat.toFixed(6) + ", " + t.lng.toFixed(6) + (here ? " · 여기서 " + fmtM(dist(here, t)) : "") + (t.acc ? " · 측정오차 " + t.acc + "m" : "");
+        left.appendChild(nm); left.appendChild(sub);
+        var del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "삭제";
+        del.onclick = function () { if (confirm(t.name + " 을(를) 삭제할까요?")) { list.splice(i, 1); saveList(); drawList(); } };
+        el.appendChild(left); el.appendChild(del); box.appendChild(el);
+      });
+      // 보물끼리 너무 가까우면 경고 (반경이 겹침)
+      var warn = [];
+      for (var a = 0; a < list.length; a++) for (var b = a + 1; b < list.length; b++) {
+        var dd = dist(list[a], list[b]);
+        if (dd < cfg.radius * 2) warn.push(list[a].name + " ↔ " + list[b].name + " " + Math.round(dd) + "m");
+      }
+      if (warn.length) box.insertAdjacentHTML("beforeend", '<div class="warn">보물 사이가 ' + cfg.radius * 2 + "m보다 가까워 반경이 겹쳐요: " + warn.join(", ") + "</div>");
+    }
+
+    if (!window.isSecureContext || !("geolocation" in navigator)) { $("a-pos").textContent = "https 주소에서만 위치를 잴 수 있어요"; }
+    else navigator.geolocation.watchPosition(function (p) {
+      here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+      $("a-dot").className = "dot " + (here.acc <= 10 ? "good" : here.acc <= cfg.maxAccuracy ? "mid" : "bad");
+      $("a-pos").textContent = "현재 GPS 오차 약 " + Math.round(here.acc) + "m";
+      $("a-raw").textContent = here.lat.toFixed(6) + ", " + here.lng.toFixed(6);
+      if (sampling && here.acc <= cfg.maxAccuracy) sampling.push(here);
+      drawList();
+    }, function (err) { $("a-pos").textContent = err.code === 1 ? "위치 권한이 꺼져 있어요" : "GPS 신호를 찾는 중"; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+
+    $("a-measure").onclick = function () {
+      var name = $("a-name").value.trim();
+      if (!name) { alert("보물 이름을 먼저 적어 주세요."); return; }
+      sampling = []; var btn = $("a-measure"); btn.disabled = true;
+      var sec = 10; $("a-measure-msg").textContent = "측정 중… " + sec + "초 (움직이지 마세요)";
+      var timer = setInterval(function () {
+        sec--; $("a-measure-msg").textContent = "측정 중… " + sec + "초 (움직이지 마세요) · 모은 값 " + sampling.length + "개";
+        if (sec > 0) return;
+        clearInterval(timer); btn.disabled = false;
+        var s = sampling; sampling = null;
+        if (s.length < 3) { $("a-measure-msg").textContent = "GPS 값이 부족해요(" + s.length + "개). 하늘이 트인 곳에서 다시 재 주세요."; return; }
+        // 정확도가 좋은 값일수록 더 크게 반영
+        var wsum = 0, lat = 0, lng = 0, accSum = 0;
+        s.forEach(function (p) { var w = 1 / (p.acc * p.acc); wsum += w; lat += p.lat * w; lng += p.lng * w; accSum += p.acc; });
+        var t = {
+          id: "t" + Date.now().toString(36), name: name, zone: $("a-zone").value.trim() || "축제장",
+          lat: +(lat / wsum).toFixed(7), lng: +(lng / wsum).toFixed(7), golden: $("a-gold").checked,
+          story: $("a-story").value.trim(), acc: Math.round(accSum / s.length)
+        };
+        list.push(t); saveList(); drawList();
+        $("a-measure-msg").textContent = "추가했어요: " + name + " (값 " + s.length + "개, 평균 오차 " + t.acc + "m)";
+        $("a-name").value = ""; $("a-story").value = ""; $("a-gold").checked = false;
+      }, 1000);
+    };
+    function exportText() {
+      var out = JSON.parse(JSON.stringify(BASE));
+      out.treasures = list.map(function (t) { return { id: t.id, name: t.name, zone: t.zone, lat: t.lat, lng: t.lng, golden: !!t.golden, story: t.story || "" }; });
+      return "// 보물찾기 설정 파일 (관리자 모드에서 " + new Date().toLocaleString("ko-KR") + " 내보냄)\nwindow.TREASURE_CONFIG = " + JSON.stringify(out, null, 2) + ";\n";
+    }
+    $("a-export").onclick = function () { $("a-out").value = exportText(); };
+    $("a-copy").onclick = function () {
+      var txt = $("a-out").value || exportText(); $("a-out").value = txt;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { alert("복사했어요."); })
+        .catch(function () { $("a-out").select(); document.execCommand("copy"); alert("복사했어요."); });
+    };
+    $("a-download").onclick = function () {
+      var blob = new Blob([exportText()], { type: "text/javascript" });
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "config.js"; a.click();
+    };
+    $("a-use").onclick = function () {
+      localStorage.setItem(OVERRIDE_KEY, JSON.stringify(list));
+      localStorage.removeItem(KEY);
+      location.href = location.pathname;
+    };
+    $("a-reset").onclick = function () { if (confirm("측정한 목록을 지우고 config.js 원래 목록으로 되돌릴까요?")) { localStorage.removeItem(ADMIN_KEY); location.reload(); } };
+    drawList();
+
+    // ----- 홍보용 QR코드 -----
+    $("qr-url").value = location.origin + location.pathname;
+    var qrCanvas = $("qr-canvas");
+    $("qr-make").onclick = function () {
+      var url = $("qr-url").value.trim();
+      if (!/^https?:\/\//i.test(url)) { alert("https:// 로 시작하는 주소를 넣어 주세요."); return; }
+      try { drawQRPoster(qrCanvas, url, cfg.title); } catch (e) { alert("주소가 너무 길어요. 더 짧은 주소로 해 주세요."); return; }
+      qrCanvas.hidden = false; $("qr-png").disabled = false; $("qr-print").disabled = false;
+    };
+    $("qr-png").onclick = function () {
+      var a = document.createElement("a"); a.href = qrCanvas.toDataURL("image/png"); a.download = "보물찾기_QR.png"; a.click();
+    };
+    $("qr-print").onclick = function () {
+      var w = window.open("");
+      if (!w) { alert("팝업이 막혀 있어요. PNG로 저장해서 인쇄해 주세요."); return; }
+      w.document.write('<img src="' + qrCanvas.toDataURL("image/png") + '" style="width:100%;max-width:700px;display:block;margin:0 auto" onload="setTimeout(function(){print()},300)">');
+      w.document.close();
+    };
+    show("s-admin");
+  }
+
+  // ---------- 운영진 화면: 서버의 참가자 현황·응모권 지급 ----------
+  var staffPin = "", staffRows = [], staffTimer = null;
+  function initStaff(pin) {
+    staffPin = pin;
+    show("s-staff");
+    loadStaff();
+    clearInterval(staffTimer);
+    staffTimer = setInterval(function () { if ($("s-staff").classList.contains("on")) loadStaff(); }, 15000);
+  }
+  function loadStaff() {
+    return Server.call({ action: "list", pin: staffPin }).then(function (res) {
+      staffRows = res.rows || []; $("sf-msg").textContent = "";
+      $("sf-time").textContent = "업데이트 " + new Date().toLocaleTimeString("ko-KR");
+      drawStaff();
+    }, function (e) { $("sf-msg").textContent = "불러오지 못했어요: " + e.message; });
+  }
+  function drawStaff() {
+    var q = $("sf-q").value.replace(/\s+/g, "").toUpperCase(), only = $("sf-only").checked;
+    $("sf-n-all").textContent = staffRows.length;
+    $("sf-n-done").textContent = staffRows.filter(function (r) { return r.ticketAt; }).length;
+    $("sf-n-given").textContent = staffRows.filter(function (r) { return r.redeemed; }).length;
+    // 같은 이름으로 뒤4자리가 다른 등록이 있으면 표시 (중복 참가 의심)
+    var byName = {};
+    staffRows.forEach(function (r) { var k = normName(r.name); byName[k] = (byName[k] || 0) + 1; });
+    var rows = staffRows.filter(function (r) {
+      if (only && !(r.ticketAt && !r.redeemed)) return false;
+      if (!q) return true;
+      return (normName(r.name) + r.phone).toUpperCase().indexOf(q) > -1;
+    }).sort(function (a, b) { return (b.ticketAt && !b.redeemed) - (a.ticketAt && !a.redeemed) || (b.ticketAt || b.createdAt || 0) - (a.ticketAt || a.createdAt || 0); });
+    var box = $("sf-list"); box.innerHTML = "";
+    if (!rows.length) { box.innerHTML = '<p class="sub" style="text-align:center">' + (staffRows.length ? "조건에 맞는 참가자가 없어요" : "아직 참가 등록이 없어요") + "</p>"; return; }
+    rows.forEach(function (r) {
+      var n = Object.keys(r.found || {}).length, dupName = byName[normName(r.name)] > 1;
+      var el = document.createElement("div"); el.className = "item" + (dupName ? " dup" : "");
+      var l = document.createElement("div");
+      var b = document.createElement("b"); b.textContent = r.name + " · " + r.phone;
+      var s = document.createElement("div"); s.className = "mono";
+      s.textContent = "편자 " + n + "/" + goal() + (r.ticketAt ? " · 완주 " + hhmm(r.ticketAt) : "") + (r.redeemed ? " · 지급 " + hhmm(r.redeemed) : "") + (dupName ? " · ⚠ 같은 이름 다른 번호 있음" : "");
+      l.appendChild(b); l.appendChild(s); el.appendChild(l);
+      if (r.ticketAt && !r.redeemed) {
+        var btn = document.createElement("button"); btn.className = "btn main small"; btn.textContent = "지급";
+        btn.onclick = function () {
+          if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "지급 확인"; return; }
+          btn.disabled = true;
+          Server.call({ action: "redeem", id: r.id, pin: staffPin }).then(function (res) {
+            if (!res.ok) $("sf-msg").textContent = res.error;
+            loadStaff();
+          }, function (e) { btn.disabled = false; $("sf-msg").textContent = e.message; });
+        };
+        el.appendChild(btn);
+      } else {
+        var tag = document.createElement("span"); tag.className = "tag" + (r.redeemed ? " done" : "");
+        tag.textContent = r.redeemed ? "지급 완료" : "진행 중"; el.appendChild(tag);
+      }
+      box.appendChild(el);
+    });
+  }
+  $("sf-q").oninput = drawStaff;
+  $("sf-only").onchange = drawStaff;
+  $("sf-refresh").onclick = loadStaff;
+  $("sf-exit").onclick = function () { staffPin = ""; clearInterval(staffTimer); initIntro(); show("s-intro"); };
+  $("sf-csv").onclick = function () {
+    function t(ms) { return ms ? new Date(ms).toLocaleString("ko-KR") : ""; }
+    var rows = [["이름", "뒤4자리", "찾은 편자", "완주 시각", "지급 시각", "등록 시각"]].concat(staffRows.map(function (r) {
+      return [r.name, r.phone, Object.keys(r.found || {}).length, t(r.ticketAt), t(r.redeemed), t(r.createdAt)];
+    }));
+    var csv = rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
+    $("sf-out").hidden = false; $("sf-out").value = csv;
+    try { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "말편자_참가자명단.csv"; a.click(); } catch (e) {}
+    try { navigator.clipboard.writeText(csv).then(function () { $("sf-msg").textContent = "명단을 복사했어요 (엑셀에 붙여 넣기 가능)"; }, function () {}); } catch (e) {}
+  };
+
+  // ---------- 하단 「운영진 접속」: 크루(직원 비밀번호) / 관리자(관리자 비밀번호) ----------
+  $("crew-open").onclick = function () {
+    askPin("운영진 접속", "크루는 직원 비밀번호, 보물 위치·QR 관리자는 관리자 비밀번호를 입력하세요", function (pin) {
+      if (String(pin) === String(BASE.adminPin)) { pinDone(); initAdmin(); return true; }
+      // 직원 비밀번호는 서버가 확인 (실제 사이트에서는 비밀번호가 공개 파일에 없음)
+      return Server.call({ action: "list", pin: pin }).then(function () { pinDone(); initStaff(pin); return true; }, function (e) {
+        if (/비밀번호/.test(e.message)) return false;
+        throw e;
+      });
+    });
+  };
+
+  // ---------- QR코드 만들기 (외부 서비스 없이 이 페이지 안에서 생성: 바이트 모드, 오류복원 M, 버전 1~10) ----------
+  function makeQR(text) {
+    var bytes = Array.from(new TextEncoder().encode(text));
+    // [EC 코드워드/블록, 그룹1 블록수, 그룹1 데이터수, 그룹2 블록수, 그룹2 데이터수] — 오류복원 M
+    var T = [null, [10, 1, 16, 0, 0], [16, 1, 28, 0, 0], [26, 1, 44, 0, 0], [18, 2, 32, 0, 0], [24, 2, 43, 0, 0],
+      [16, 4, 27, 0, 0], [18, 4, 31, 0, 0], [22, 2, 38, 2, 39], [22, 3, 36, 2, 37], [26, 4, 43, 1, 44]];
+    var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+    var ver = 0, t;
+    for (var v = 1; v <= 10; v++) {
+      t = T[v]; var cap = (t[1] * t[2] + t[3] * t[4]) * 8;
+      if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= cap) { ver = v; break; }
+    }
+    if (!ver) throw new Error("too long");
+    t = T[ver];
+    var dataLen = t[1] * t[2] + t[3] * t[4];
+    // 비트열
+    var bits = [];
+    function put(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    put(4, 4); put(bytes.length, ver < 10 ? 8 : 16);
+    bytes.forEach(function (b) { put(b, 8); });
+    put(0, Math.min(4, dataLen * 8 - bits.length));
+    while (bits.length % 8) bits.push(0);
+    var data = [];
+    for (var i = 0; i < bits.length; i += 8) { var x = 0; for (var j = 0; j < 8; j++) x = (x << 1) | bits[i + j]; data.push(x); }
+    for (var pad = 0xEC; data.length < dataLen; pad ^= 0xEC ^ 0x11) data.push(pad);
+    // 리드-솔로몬
+    function mul(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; }
+    function divisor(deg) {
+      var r = []; for (var i = 0; i < deg - 1; i++) r.push(0); r.push(1);
+      var root = 1;
+      for (var i2 = 0; i2 < deg; i2++) {
+        for (var j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; }
+        root = mul(root, 2);
+      }
+      return r;
+    }
+    function remainder(d, div) {
+      var r = div.map(function () { return 0; });
+      d.forEach(function (b) { var f = b ^ r.shift(); r.push(0); div.forEach(function (c, i) { r[i] ^= mul(c, f); }); });
+      return r;
+    }
+    var div = divisor(t[0]), blocks = [], ecs = [], k = 0;
+    for (var g = 0; g < t[1] + t[3]; g++) {
+      var n = g < t[1] ? t[2] : t[4];
+      var blk = data.slice(k, k + n); k += n;
+      blocks.push(blk); ecs.push(remainder(blk, div));
+    }
+    var all = [];
+    var maxN = Math.max(t[2], t[4]);
+    for (var i3 = 0; i3 < maxN; i3++) blocks.forEach(function (b) { if (i3 < b.length) all.push(b[i3]); });
+    for (var i4 = 0; i4 < t[0]; i4++) ecs.forEach(function (e) { all.push(e[i4]); });
+    // 모듈 배치
+    var size = ver * 4 + 17;
+    var M = [], F = [];
+    for (var y = 0; y < size; y++) { M.push(new Array(size).fill(false)); F.push(new Array(size).fill(false)); }
+    function setF(x, y, dark) { M[y][x] = dark; F[y][x] = true; }
+    for (var i5 = 0; i5 < size; i5++) { setF(6, i5, i5 % 2 === 0); setF(i5, 6, i5 % 2 === 0); }
+    function finder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+        var xx = cx + dx, yy = cy + dy, dist = Math.max(Math.abs(dx), Math.abs(dy));
+        if (xx >= 0 && xx < size && yy >= 0 && yy < size) setF(xx, yy, dist !== 2 && dist !== 4);
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    var al = ALIGN[ver], na = al.length;
+    for (var a1 = 0; a1 < na; a1++) for (var a2 = 0; a2 < na; a2++) {
+      if ((a1 === 0 && a2 === 0) || (a1 === 0 && a2 === na - 1) || (a1 === na - 1 && a2 === 0)) continue;
+      for (var dy2 = -2; dy2 <= 2; dy2++) for (var dx2 = -2; dx2 <= 2; dx2++) setF(al[a1] + dx2, al[a2] + dy2, Math.max(Math.abs(dx2), Math.abs(dy2)) !== 1);
+    }
+    function drawFormat(mask) {
+      var d = (0 << 3) | mask, rem = d; // M = 00
+      for (var i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      var b = ((d << 10) | rem) ^ 0x5412;
+      function bit(i) { return ((b >>> i) & 1) !== 0; }
+      for (var i6 = 0; i6 <= 5; i6++) setF(8, i6, bit(i6));
+      setF(8, 7, bit(6)); setF(8, 8, bit(7)); setF(7, 8, bit(8));
+      for (var i7 = 9; i7 < 15; i7++) setF(14 - i7, 8, bit(i7));
+      for (var i8 = 0; i8 < 8; i8++) setF(size - 1 - i8, 8, bit(i8));
+      for (var i9 = 8; i9 < 15; i9++) setF(8, size - 15 + i9, bit(i9));
+      setF(8, size - 8, true);
+    }
+    drawFormat(0);
+    if (ver >= 7) {
+      var rv = ver;
+      for (var i10 = 0; i10 < 12; i10++) rv = (rv << 1) ^ ((rv >>> 11) * 0x1F25);
+      var vb = (ver << 12) | rv;
+      for (var i11 = 0; i11 < 18; i11++) {
+        var bt = ((vb >>> i11) & 1) !== 0, aa = size - 11 + i11 % 3, bb = Math.floor(i11 / 3);
+        setF(aa, bb, bt); setF(bb, aa, bt);
+      }
+    }
+    var bi = 0, total = all.length * 8;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) for (var jj = 0; jj < 2; jj++) {
+        var xx2 = right - jj, up = ((right + 1) & 2) === 0, yy2 = up ? size - 1 - vert : vert;
+        if (!F[yy2][xx2] && bi < total) { M[yy2][xx2] = ((all[bi >>> 3] >>> (7 - (bi & 7))) & 1) !== 0; bi++; }
+      }
+    }
+    function maskFn(m, x, y) {
+      switch (m) {
+        case 0: return (x + y) % 2 === 0; case 1: return y % 2 === 0; case 2: return x % 3 === 0; case 3: return (x + y) % 3 === 0;
+        case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; case 5: return x * y % 2 + x * y % 3 === 0;
+        case 6: return (x * y % 2 + x * y % 3) % 2 === 0; default: return ((x + y) % 2 + x * y % 3) % 2 === 0;
+      }
+    }
+    function applyMask(m) { for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) if (!F[y][x] && maskFn(m, x, y)) M[y][x] = !M[y][x]; }
+    function penalty() {
+      var p = 0, dark = 0;
+      for (var y = 0; y < size; y++) {
+        var rc = 1, cc = 1;
+        for (var x = 0; x < size; x++) {
+          if (M[y][x]) dark++;
+          if (x > 0) { if (M[y][x] === M[y][x - 1]) { rc++; if (rc === 5) p += 3; else if (rc > 5) p++; } else rc = 1; }
+          if (x > 0) { if (M[x][y] === M[x - 1][y]) { cc++; if (cc === 5) p += 3; else if (cc > 5) p++; } else cc = 1; }
+          if (x > 0 && y > 0 && M[y][x] === M[y - 1][x] && M[y][x] === M[y][x - 1] && M[y][x] === M[y - 1][x - 1]) p += 3;
+        }
+      }
+      p += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+      return p;
+    }
+    var best = 0, bestP = Infinity;
+    for (var m = 0; m < 8; m++) {
+      applyMask(m); drawFormat(m);
+      var pp = penalty(); if (pp < bestP) { bestP = pp; best = m; }
+      applyMask(m);
+    }
+    applyMask(best); drawFormat(best);
+    return M;
+  }
+  function drawQRPoster(canvas, url, title) {
+    var M = makeQR(url), n = M.length, cell = Math.floor(720 / (n + 8)), qr = cell * (n + 8);
+    var W = qr + 80, H = qr + 260;
+    canvas.width = W; canvas.height = H;
+    var c = canvas.getContext("2d");
+    c.fillStyle = "#FFD31A"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#2F6B3A"; c.font = "bold 44px sans-serif"; c.textAlign = "center";
+    c.fillText(title || "보물찾기", W / 2, 70);
+    c.font = "26px sans-serif"; c.fillText("카메라로 찍고 유채꽃밭 말편자를 찾아라!", W / 2, 112);
+    var ox = 40, oy = 140;
+    c.fillStyle = "#fff"; c.fillRect(ox, oy, qr, qr);
+    c.fillStyle = "#000";
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (M[y][x]) c.fillRect(ox + (x + 4) * cell, oy + (y + 4) * cell, cell, cell);
+    c.fillStyle = "#2B2A26"; c.font = "20px sans-serif";
+    c.fillText(url.replace(/^https?:\/\//, ""), W / 2, oy + qr + 50);
+    c.fillText("말편자 " + cfg.treasures.length + "개를 모두 찾으면 응모권 + 엽서!", W / 2, oy + qr + 85);
+  }
+  window.__QR__ = makeQR;
+
+  // ---------- 첫 화면 결정 ----------
+  if (INAPP.kind) {
+    // 자동 이동이 안 됐을 때 보이는 안내
+    $("inapp-open").onclick = function () {
+      if (INAPP.kind === "kakao") location.href = INAPP.isAndroid ? INAPP.chromeIntent : INAPP.kakaoExternal;
+      else if (INAPP.kind === "line") location.href = location.href + (location.search ? "&" : "?") + "openExternalBrowser=1";
+      else if (INAPP.isAndroid) location.href = INAPP.chromeIntent;
+      else alert("오른쪽 위 ⋯ 메뉴에서 「Safari로 열기」를 눌러 주세요.");
+    };
+    $("inapp-copy").onclick = function () {
+      var u = location.href;
+      (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { alert("링크를 복사했어요. 브라우저 주소창에 붙여 넣어 주세요."); })
+        .catch(function () { window.prompt("이 링크를 복사해 주세요", u); });
+    };
+    if (INAPP.kind === "kakao" && INAPP.isAndroid) {
+      // 크롬이 없는 안드로이드: 카카오톡의 기본 외부 브라우저로 여는 버튼을 하나 더
+      var b2 = document.createElement("button"); b2.className = "btn ghost"; b2.textContent = "크롬이 없으면: 기본 브라우저로 열기";
+      b2.onclick = function () { location.href = INAPP.kakaoExternal; };
+      $("inapp-copy").before(b2);
+    }
+    show("s-inapp");
+  } else {
+    initIntro();
+    show("s-intro");
+    if (ADMIN || STAFF) $("crew-open").click(); // 예전 주소(?admin, ?staff)로 들어와도 운영진 접속 창
+  }
+  // 미리보기(아티팩트)는 테스트 모드 표시
+  if (DEMO) {
+    document.body.classList.add("demo");
+    document.body.insertAdjacentHTML("afterbegin", '<div class="demo-ribbon">🧪 현재 테스트 모드 · 테스트 서버에 저장</div>');
+  }
+  // 테스트 계정 띠: 「끝내기」를 누르면 바로 삭제하고 처음 화면으로
+  function showTesterRibbon() {
+    if (!TESTER || $("tester-ribbon")) return;
+    var old = document.querySelector(".demo-ribbon"); if (old) old.remove();
+    document.body.classList.add("demo");
+    document.body.insertAdjacentHTML("afterbegin", '<div class="demo-ribbon" id="tester-ribbon">🧪 테스트 계정 · 창 닫으면 자동 삭제 <button type="button" id="tester-end" style="margin-left:8px;border:0;border-radius:8px;padding:2px 10px;font:inherit;font-weight:800;background:#fff;color:#4B237A;cursor:pointer">끝내기</button></div>');
+    $("tester-end").onclick = function () { wipeTester(); location.href = location.pathname + location.search + location.hash; };
+  }
+  showTesterRibbon();
+  // 🌙 밤 테마 (기본은 낮. config.theme = "night" 이면 밤이 기본. 사람마다 버튼으로 바꾼 값은 이 휴대폰에 기억)
+  var THEME_KEY = KEY + "_theme";
+  function setTheme(t) {
+    document.body.classList.toggle("night", t === "night");
+    var b = $("theme-btn");
+    b.textContent = t === "night" ? "☀️" : "🌙";
+    b.setAttribute("aria-label", t === "night" ? "낮 테마로 바꾸기" : "밤 테마로 바꾸기");
+    b.title = t === "night" ? "낮 테마" : "밤 테마";
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "night" ? "#0B1030" : "#FFD31A";
+  }
+  // 밤 배경 그림이 있는 그림 세트면 사용 (없으면 CSS로 그린 밤하늘)
+  if (ART) { var nightImg = new Image(); nightImg.onload = function () { document.body.style.setProperty("--art-bg-night", "url(\"" + artUrl("bg_night") + "\")"); document.body.classList.add("has-night-art"); }; nightImg.src = artUrl("bg_night"); }
+  var savedTheme = ""; try { savedTheme = localStorage.getItem(THEME_KEY) || ""; } catch (e) {}
+  setTheme(savedTheme || cfg.theme || "day");
+  $("theme-btn").onclick = function () {
+    var t = document.body.classList.contains("night") ? "day" : "night";
+    setTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  };
+
+  // 기기에 남은 기록이 있으면 서버 최신 상태로 맞춤
+  if (st.id) Server.call({ action: "get", id: st.id, code: st.code }).then(function (res) { applyRec(res.rec); syncFound(); if ($("s-intro").classList.contains("on")) initIntro(); updateSyncUI(); }, function (e) { resetIfGone(e); });
+  updateSyncUI();
+
+  // 테스트 도구에서 쓰려고 노출
+  window.__TH__ = { onFix: onFix, dist: dist, cfg: cfg, state: function () { return st; }, server: Server };
+})();
+</script>
+</body>
+</html>
