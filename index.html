@@ -895,6 +895,9 @@
     }
   });
 
+  // 발견 거리 = 보물 반경 + 그때의 GPS 오차(최대 gpsTolerance). 예: 5m + 6m = 최대 11m
+  function reach(acc) { return cfg.radius + Math.min(Math.max(acc || 0, 0), cfg.gpsTolerance || 0); }
+
   function onFix(lat, lng, acc) {
     pos = { lat: lat, lng: lng, acc: acc };
     var dot = $("gps-dot"), txt = $("gps-text");
@@ -909,7 +912,7 @@
     cfg.treasures.forEach(function (t) {
       if (st.found[t.id]) return;
       var d = dist(pos, t);
-      if (d <= cfg.radius && (!best || d < best.d)) best = { t: t, d: d };
+      if (d <= reach(acc) && (!best || d < best.d)) best = { t: t, d: d };
     });
     if (!best) { streak = { id: null, n: 0 }; return; }
     streak = streak.id === best.t.id ? { id: best.t.id, n: streak.n + 1 } : { id: best.t.id, n: 1 };
@@ -958,11 +961,14 @@
     var near = null;
     left.forEach(function (t) { var d = dist(pos, t); if (!near || d < near.d) near = { t: t, d: d }; });
     var d = near.d;
-    $("temp").textContent = d <= cfg.radius ? "바로 여기예요!" : d <= 30 ? "아주 뜨거워요! 🔥" : d <= 80 ? "따뜻해요" : d <= 200 ? "조금 차가워요" : "아직 멀어요 ❄️";
+    $("temp").textContent = d <= reach(pos.acc) ? "바로 여기예요!" : d <= 30 ? "아주 뜨거워요! 🔥" : d <= 80 ? "따뜻해요" : d <= 200 ? "조금 차가워요" : "아직 멀어요 ❄️";
     $("dist").textContent = cfg.showDistance ? fmtM(d) : "";
     $("near-zone").textContent = near.t.golden ? "어딘가의 황금 편자" : near.t.zone + " 쪽";
     radar.classList.toggle("hot", d <= 30);
-    if (heading !== null) {
+    if (cfg.arrowRange && d > cfg.arrowRange) { // 멀면 거리만, 가까워지면 화살표
+      arrow.classList.remove("on");
+      $("compass-hint").textContent = "거리가 줄어드는 쪽으로 걸어 보세요." + (heading !== null ? " " + cfg.arrowRange + "m 안으로 들어가면 화살표가 나와요." : "");
+    } else if (heading !== null) {
       arrow.classList.add("on");
       arrow.style.transform = "rotate(" + ((bearing(pos, near.t) - heading + 360) % 360) + "deg)";
       $("compass-hint").textContent = "화살표는 휴대폰을 눕혀 들었을 때 가장 정확해요.";
@@ -1258,9 +1264,9 @@
       var warn = [];
       for (var a = 0; a < list.length; a++) for (var b = a + 1; b < list.length; b++) {
         var dd = dist(list[a], list[b]);
-        if (dd < cfg.radius * 2) warn.push(list[a].name + " ↔ " + list[b].name + " " + Math.round(dd) + "m");
+        if (dd < reach(99) * 2) warn.push(list[a].name + " ↔ " + list[b].name + " " + Math.round(dd) + "m");
       }
-      if (warn.length) box.insertAdjacentHTML("beforeend", '<div class="warn">보물 사이가 ' + cfg.radius * 2 + "m보다 가까워 반경이 겹쳐요: " + warn.join(", ") + "</div>");
+      if (warn.length) box.insertAdjacentHTML("beforeend", '<div class="warn">보물 사이가 ' + reach(99) * 2 + "m보다 가까워 반경이 겹쳐요: " + warn.join(", ") + "</div>");
     }
 
     if (!window.isSecureContext || !("geolocation" in navigator)) { $("a-pos").textContent = "https 주소에서만 위치를 잴 수 있어요"; }

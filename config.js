@@ -5,6 +5,8 @@ window.TREASURE_CONFIG = {
   "title": "말편자를 찾아라 (테스트)",
   "subtitle": "동네 GPS 시험판",
   "radius": 5,
+  "gpsTolerance": 6,
+  "arrowRange": 50,
   "maxAccuracy": 30,
   "confirmFixes": 2,
   "goal": 0,
